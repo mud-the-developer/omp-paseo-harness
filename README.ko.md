@@ -49,6 +49,7 @@ flowchart LR
 - **OMP 메인 세션마다 Advisor가 붙는다.** Paseo가 띄운 OMP 에이전트도 마찬가지다. 최종 답마다 리뷰가 한 번 더 생기고, Advisor가 파일을 직접 읽으므로 리뷰 한 번에 모델 호출이 여러 번 나갈 수 있다.
 - **에이전트에 승인 정책이 생긴다.** 지침 블록은 요청 범위 안의 커밋, 로컬 설치, 설정 수정을 묻지 않고 진행하게 하고, 위임도 묻지 않고 하게 한다. 파괴적인 작업, 자격 증명의 노출·복사·커밋, 구독 밖에서 생기는 API·연산 비용, push나 배포 같은 외부 게시는 사용자의 승인을 받게 한다. [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md)를 읽고, 자기 규칙과 다르면 먼저 고친다.
 - **Paseo에서는 OMP 리드가 다른 에이전트를 스스로 띄운다.** Paseo 도구가 주입된 뒤부터다. 코드 변경을 완료로 보고하기 전에 리뷰어를 띄우고, 설계가 열려 있거나 여러 하위 시스템에 걸치거나 위험이 큰 작업에는 계획·구현·리뷰 에이전트를 따로 띄운다.
+- **Paseo 자체 스킬은 선택이다.** Paseo 앱에서 `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff`를 설치하면, 지침 블록의 한 문단이 이 스킬들과 위임 규칙을 어떻게 함께 쓸지 정한다. [Paseo 자체 스킬](docs/paseo.md#paseos-own-skills)에 적었다.
 - **확장 컨텍스트가 켜진다.** OMP는 `extendedContext`를 "Use larger context windows where supported; may incur premium pricing"이라고 설명한다. 토큰 단위로 과금되는 경로를 쓰면 설치하기 전에 `omp/config.yml`에서 `false`로 바꾼다. 한 번 설치한 뒤에는 줄을 지우는 것으로는 부족하다. 병합이 이미 있는 값을 그대로 두기 때문이다.
 
 ## 설치
@@ -164,7 +165,8 @@ Linux 워크스테이션 한 대에서 OMP 19.2.1, Paseo 0.18.2, Bun 1.4.4로 �
 - Gemini 쿼터가 바닥난 상태에서 `routine-review` 프로필로 만든 에이전트는 Sol로, `review` 프로필로 만든 에이전트는 Opus 5.5로 일했다.
 - 429를 돌려주는 가짜 공급자로 실패하는 모델 셋을 차례로 지나 넷째 모델이 답했다.
 - 버그 둘 중 하나만 고치고 테스트를 건너뛴 에이전트에 Advisor가 `blocker`를 냈다. 에이전트는 다시 깨어 나머지를 고치고 테스트를 돌렸다. 이때 Advisor는 Fable 5.2였다. 여기서 배포하는 Advisor인 Astra는 같은 과제에서 9초 만에 `blocker`를 냈다.
-- README에 한 문장을 더하는 일은 리드가 직접 했다. 자료가 깨지는 버그를 맡기자 리드는 프로필을 읽고 `plan` 에이전트를 만든 뒤 턴을 끝냈고, 계획을 받아 구현한 다음 리뷰 에이전트를 만들고 둘을 보관했다. 당시 리드는 Astra였다. Fable 리드로는 리뷰 프로필 두 개만 써 봤다.
+- README에 한 문장을 더하는 일은 리드가 직접 했다. 자료가 깨지는 버그를 맡기자 리드는 프로필을 읽고 `plan` 에이전트를 만든 뒤 턴을 끝냈고, 계획을 받아 구현한 다음 리뷰 에이전트를 만들고 둘을 보관했다. 당시 리드는 Astra였다. Fable 리드로는 계획·구현·리뷰를 나눠 맡기는 과정을 다시 해 보지 않았다.
+- Paseo 스킬을 설치한 상태에서 Fable 리드가 advisor, committee, handoff를 지침대로 실행했다. 실행마다 무엇을 했는지는 [docs/paseo.md](docs/paseo.md#paseos-own-skills)에 있다.
 
 확인하지 않았다.
 

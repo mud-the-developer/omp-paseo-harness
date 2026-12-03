@@ -51,6 +51,48 @@ Lessons that shaped the wording:
 - **A Gemini lead cannot follow it.** The ACP extension drops tools whose schema uses `propertyNames`, and `create_agent` is one of them. A lead that fell back to Neon keeps working but cannot start agents.
 - **Subagents inside a Paseo-run session still follow `config.yml`.** A Haiku lead's default `task` subagent ran on Sol and its `reviewer` on Astra.
 
+## Paseo's own skills
+
+Paseo bundles six skills. Four of them are about starting agents:
+
+| Skill | What it does |
+| --- | --- |
+| `paseo` | The tool and CLI reference. The other three tell the agent to read it first. |
+| `paseo-advisor` | One agent gives a second opinion. The lead keeps the work. |
+| `paseo-committee` | Two high-reasoning agents, from different model families when possible, plan the same problem, and the lead brings them to one answer. |
+| `paseo-handoff` | The task moves to a new agent with a full briefing. |
+
+The installer here does not install them. *From source:* the Paseo app's settings have a **Paseo skills** entry where you choose them. On the workstation this comes from, the request that entry sends to the daemon was sent from a script, because the screen was not at hand. The daemon copies the chosen skills to `~/.agents/skills`, `~/.claude/skills` and `~/.gemini/config/skills`, and stores the choice in `agents.skills.selection`. OMP reads `~/.agents/skills` by default: `omp skill list` showed each skill once. In the Paseo composer a skill is also a command, for example `/skill:paseo-committee <problem>`.
+
+Do not copy the skill folders by hand. *From source:* with the default selection, which is all skills, a daemon that finds the folders of some bundled skills but not all treats the install as drifted and adds the rest on its next start.
+
+The skills and the delegation rule overlap in seven places. A second paragraph in the [global instructions](../omp/instructions/AGENTS.md) settles each one:
+
+| Where they overlap | What the paragraph says |
+| --- | --- |
+| `paseo` describes how to start an agent. The rule says when, and from which profile. | `paseo` is the reference and the rule decides. A profile the user names wins. They agree on the mechanics: copy the profile, and end the turn when the next step depends on the result. |
+| The skills ask for members "from different provider families". Every profile here has the provider `omp`. | The part of a profile's model before the first `/` is its family. |
+| The rule starts a brief with `WORKBENCH_WORKER`. An advisor or committee prompt ends with a no-edits line. | Use both. |
+| The rule archives every agent the lead created. | Archive advisors and committee members after reporting their result, unless the user asks to keep one. Never archive a handoff receiver. |
+| A hard planning problem fits the plan stage and a committee alike. | The plan stage is one agent. A committee stands in for it only when the user asks for one or after two failed attempts at the same problem. |
+| A handoff receiver has to lead. `WORKBENCH_WORKER` forbids starting agents and asking the user. | A handoff briefing carries no marker. The old lead stops working on the task, leaves its checkout to the receiver, and does not wait for, verify or archive the receiver. |
+| The `paseo` skill also documents the CLI, which works without the Paseo tools. | Without the tools, start Paseo agents through the CLI only when the user asks. |
+
+Observed with a Fable 5.2 lead, one run each, read from the agents' session files:
+
+- **Advisor.** Asked for "a second opinion from another model", the lead read the skill and the profiles, started one `[Advisor]` agent from `second-opinion` (Astra, `max`) with the marker and the no-edits line, ended its turn, then combined the advisor's verdict with its own and archived the agent.
+- **Committee.** `/skill:paseo-committee <problem>` started two `[Committee]` agents with the same prompt, one from `plan` (Opus 5.5, `max`) and one from `second-opinion` (Astra, `max`). The lead ended its turn after starting them and again after the first answer. Both members named the same cause and the same fix, so the lead ran no round between them, archived both and reported one plan. No file was changed.
+- **Handoff.** Asked to hand a task to the build profile, the lead started one `[Handoff]` agent from `build` with a briefing and no marker, turned its finish notification off, and did not wait for it or archive it. The receiver did the task.
+- **Reading the rule back.** Asked without tools how it would act, the lead chose one plan agent for a large new feature, a committee after two failed fixes, and native subagents instead of Paseo agents in a session without the Paseo tools. This shows how the lead reads the paragraph, not what it does.
+
+Things to know:
+
+- **`paseo-advisor` is not the OMP Advisor.** The skill starts an agent the lead asks a question. The OMP Advisor reviews final answers by itself, and with the settings shipped here it reviews each advisor and committee member too, because each is a main OMP session. In the committee run its note made the lead correct one step of the plan.
+- **A committee costs two high-reasoning agents.** On a twelve-line file one member answered in three minutes and the other in twelve.
+- **Another skill may answer to "handoff".** If you have one that saves a session for later, say in your instructions which is which.
+- **A Gemini lead cannot start the agents these skills need**, for the reason given above: it has no `create_agent`.
+- *From source, not tried:* a name in OMP's `skills.manualSkills` leaves the list the model chooses from and stays available as `/skill:<name>` while skill commands are on, which is the default. A name in `skills.ignoredSkills` is left out altogether. Use the first to keep a skill for explicit use only.
+
 ## One provider for authentication
 
 Not part of the installer, and a matter of taste: on the workstation this comes from, `omp` is the only enabled Paseo provider, so every model login lives in OMP. To disable a provider you do not use, set `agents.providers.<name>.enabled` to `false` in `~/.paseo/config.json`, then:

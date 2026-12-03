@@ -49,6 +49,7 @@ Read this before `--apply`. The install changes how your agents behave, not only
 - **An Advisor runs on every main OMP session**, each OMP agent that Paseo starts included. That is one more review per final answer, and a review can take several model calls because the Advisor reads files itself.
 - **Your agents get an approval policy.** The instruction block lets an agent go ahead with commits, local installs and config edits that the request covers, and delegate without asking. It requires your approval for destructive actions, for exposing, copying or committing credentials, for API or compute charges outside a subscription, and for publishing outside the machine such as a push or a deploy. Read [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md), and edit it first if your own rules differ.
 - **Under Paseo, an OMP lead starts other agents by itself** once the Paseo tools are injected: a reviewer before it reports a code change done, and separate plan, build and review agents for work with an open design, several subsystems or material risk.
+- **Paseo's own skills are optional.** If you install `paseo`, `paseo-advisor`, `paseo-committee` and `paseo-handoff` from the Paseo app, a paragraph in the instruction block says how they combine with the delegation rule. See [Paseo's own skills](docs/paseo.md#paseos-own-skills).
 - **Extended context is switched on.** OMP describes `extendedContext` as "Use larger context windows where supported; may incur premium pricing". If you pay per token, set it to `false` in `omp/config.yml` before you install. Deleting the line is not enough once it has been installed, because the merge keeps the value you already have.
 
 ## Install
@@ -164,7 +165,8 @@ Checked on one Linux workstation with OMP 19.2.1, Paseo 0.18.2 and Bun 1.4.4:
 - With the Gemini quota used up, an agent created from `routine-review` did its work on Sol and one from `review` on Opus 5.5.
 - A fake provider that answers 429 was walked through three failing models; the fourth answered.
 - The Advisor returned a `blocker` to an agent that had fixed one of two bugs and skipped the tests. The agent woke up, fixed the rest and ran them. The Advisor was Fable 5.2 in that run. Astra, the Advisor shipped here, returned a `blocker` on the same task in 9 seconds.
-- A lead given a one-sentence README edit made it directly. Given a data-corruption bug, it read the profiles, started a `plan` agent, ended its turn, built from the plan, started a review agent, and archived both. The lead was Astra at the time. With the Fable lead, only the two review profiles have been exercised.
+- A lead given a one-sentence README edit made it directly. Given a data-corruption bug, it read the profiles, started a `plan` agent, ended its turn, built from the plan, started a review agent, and archived both. The lead was Astra at the time. With the Fable lead, the staged plan, build and review run has not been repeated.
+- With Paseo's skills installed, a Fable lead ran an advisor, a committee and a handoff the way the instructions describe. [docs/paseo.md](docs/paseo.md#paseos-own-skills) has what each run did.
 
 Not checked:
 
