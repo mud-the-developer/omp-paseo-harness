@@ -10,14 +10,14 @@ This is the configuration one workstation uses to run three coding subscriptions
 [한국어](README.ko.md)
 
 ```mermaid
-%%{init: {"themeVariables": {"fontSize": "14px"}, "flowchart": {"nodeSpacing": 32, "rankSpacing": 30}}}%%
-flowchart TB
+%%{init: {"themeVariables": {"fontSize": "15px"}}}%%
+flowchart LR
     you([You]) --> lead["Lead<br/>Claude Fable 5.2"]
-    advisor["Advisor<br/>GPT-6.2 Astra"] -. "checks the final answer" .-> lead
+    advisor["Advisor<br/>GPT-6.2 Astra"] -.-> lead
     lead -- "small slices" --> sub["Subagents<br/>GPT-6.2 Sol"]
-    lead -- "larger or risky work" --> plan["Paseo plan<br/>Claude Opus 5.5"]
-    lead -- "before reporting a change" --> routine["Paseo routine-review<br/>Gemini 4 Neon"]
+    lead -- "larger or<br/>risky work" --> plan["Paseo plan<br/>Claude Opus 5.5"]
     plan --> build["Paseo build<br/>GPT-6.2 Astra"] --> review["Paseo review<br/>Gemini 4 Neon"]
+    lead -- "before reporting<br/>a change" --> routine["Paseo<br/>routine-review<br/>Gemini 4 Neon"]
 
     classDef claude fill:#fbe9dc,stroke:#c2703d,color:#1f2328
     classDef gpt fill:#dff3e8,stroke:#2f8f5b,color:#1f2328
@@ -27,7 +27,7 @@ flowchart TB
     class review,routine gemini
 ```
 
-Orange is the Claude subscription, green ChatGPT, blue Gemini. Every model in the picture has a fallback chain that reaches the other two subscriptions, and every model gets one to four lines of prompt rules written for its family.
+Orange is the Claude subscription, green ChatGPT, blue Gemini. The dotted line is the Advisor, which reads the lead's final answer. Every model in the picture has a fallback chain that reaches the other two subscriptions, and every model gets one to four lines of prompt rules written for its family.
 
 ## What you get
 

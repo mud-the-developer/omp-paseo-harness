@@ -10,14 +10,14 @@
 [English](README.md) · 세부 문서(`docs/`)는 영어로만 있다.
 
 ```mermaid
-%%{init: {"themeVariables": {"fontSize": "14px"}, "flowchart": {"nodeSpacing": 32, "rankSpacing": 30}}}%%
-flowchart TB
+%%{init: {"themeVariables": {"fontSize": "15px"}}}%%
+flowchart LR
     you([You]) --> lead["Lead<br/>Claude Fable 5.2"]
-    advisor["Advisor<br/>GPT-6.2 Astra"] -. "checks the final answer" .-> lead
+    advisor["Advisor<br/>GPT-6.2 Astra"] -.-> lead
     lead -- "small slices" --> sub["Subagents<br/>GPT-6.2 Sol"]
-    lead -- "larger or risky work" --> plan["Paseo plan<br/>Claude Opus 5.5"]
-    lead -- "before reporting a change" --> routine["Paseo routine-review<br/>Gemini 4 Neon"]
+    lead -- "larger or<br/>risky work" --> plan["Paseo plan<br/>Claude Opus 5.5"]
     plan --> build["Paseo build<br/>GPT-6.2 Astra"] --> review["Paseo review<br/>Gemini 4 Neon"]
+    lead -- "before reporting<br/>a change" --> routine["Paseo<br/>routine-review<br/>Gemini 4 Neon"]
 
     classDef claude fill:#fbe9dc,stroke:#c2703d,color:#1f2328
     classDef gpt fill:#dff3e8,stroke:#2f8f5b,color:#1f2328
@@ -27,7 +27,7 @@ flowchart TB
     class review,routine gemini
 ```
 
-주황은 Claude 구독, 초록은 ChatGPT, 파랑은 Gemini다. 그림의 모든 모델에는 나머지 두 구독으로 넘어가는 fallback 체인이 있고, 모델 계열마다 한 줄에서 네 줄짜리 프롬프트 규칙이 붙는다.
+주황은 Claude 구독, 초록은 ChatGPT, 파랑은 Gemini다. 점선은 리드의 최종 답을 읽는 Advisor다. 그림의 모든 모델에는 나머지 두 구독으로 넘어가는 fallback 체인이 있고, 모델 계열마다 한 줄에서 네 줄짜리 프롬프트 규칙이 붙는다.
 
 ## 들어 있는 것
 
