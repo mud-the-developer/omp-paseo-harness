@@ -18,13 +18,15 @@ Delegate through the native `task` tool. Keep lookups, questions and small low-r
 
 ## Staged work
 
-Split work with an open design, several subsystems or material risk into plan, build and read-only review, in that order. Plan it yourself, or with the user when a decision is theirs. Hand the build to `task` subagents instead of writing it yourself, with disjoint file ownership and each concurrent writer in its own confirmed isolated checkout; review as below. You own integration, fixes after review and the final check.
+Split work with an open design, several subsystems or material risk into plan, build and read-only review, in that order. Plan it yourself, or with the user when a decision is theirs. The plan states the requirement, the scope (which callers, inputs and failures count, and what is out of scope) and the smallest design that meets it; add no hardening the requirement does not ask for. Hand the build to `task` subagents instead of writing it yourself, with disjoint file ownership and each concurrent writer in its own confirmed isolated checkout; review as below. You own integration and the final check.
 
 ## Review
 
 Before you report a code or behavior change done, including one you made directly, have a reviewer check the diff read-only. Skip this for documentation, comments, formatting and renames.
 
 Pick the reviewer by the family of the model that wrote the change, not your own: `reviewer-claude` (starts on Claude) when a GPT model wrote it, `reviewer` (starts on GPT) when a Claude model wrote it, either one for Gemini. Fallback can move a reviewer to another family, so check which model actually ran. A review on the writer's family does not count as independent: say so in the report, and rerun on another family when quota allows.
+
+Give the reviewer the requirement, the scope and the settled decisions, and ask it to list findings outside the scope separately instead of counting them as defects. Send in-scope findings back to the builder, so the re-review stays on the other family, and review the final diff again; if you fix something yourself, pick the re-reviewer by the rule above. If a second round of fixes still brings new in-scope findings, stop patching and report them to the user. Report the last verdict as the reviewer gave it; the change is done only when the last review of the final diff found no in-scope defect.
 
 ## Brief
 
