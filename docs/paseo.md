@@ -1,4 +1,4 @@
-# Paseo: profiles, the delegation rule and the usage plugin
+# Paseo: profiles, the delegation rule, Paseo's skills and the usage plugin
 
 [README](../README.md) · [Routing](routing.md) · [Model harness](model-harness.md) · [Gemini route](gemini-acp.md)
 
@@ -53,7 +53,7 @@ Lessons that shaped the wording:
 
 ## Paseo's own skills
 
-Paseo bundles six skills. Four of them are about starting agents:
+Paseo bundles six skills, and the instructions here say how they fit the delegation rule. Four of the six are about starting agents:
 
 | Skill | What it does |
 | --- | --- |
@@ -62,9 +62,13 @@ Paseo bundles six skills. Four of them are about starting agents:
 | `paseo-committee` | Two high-reasoning agents, from different model families when possible, plan the same problem, and the lead brings them to one answer. |
 | `paseo-handoff` | The task moves to a new agent with a full briefing. |
 
+### Installing the skills
+
 The installer here does not install them. *From source:* the Paseo app's settings have a **Paseo skills** entry where you choose them. On the workstation this comes from, the request that entry sends to the daemon was sent from a script, because the screen was not at hand. The daemon copies the chosen skills to `~/.agents/skills`, `~/.claude/skills` and `~/.gemini/config/skills`, and stores the choice in `agents.skills.selection`. OMP reads `~/.agents/skills` by default: `omp skill list` showed each skill once. In the Paseo composer a skill is also a command, for example `/skill:paseo-committee <problem>`.
 
 Do not copy the skill folders by hand. *From source:* with the default selection, which is all skills, a daemon that finds the folders of some bundled skills but not all treats the install as drifted and adds the rest on its next start.
+
+### Where the skills and the delegation rule overlap
 
 The skills and the delegation rule overlap in seven places. A second paragraph in the [global instructions](../omp/instructions/AGENTS.md) settles each one:
 
@@ -78,14 +82,18 @@ The skills and the delegation rule overlap in seven places. A second paragraph i
 | A handoff receiver has to lead. `WORKBENCH_WORKER` forbids starting agents and asking the user. | A handoff briefing carries no marker. The old lead stops working on the task, leaves its checkout to the receiver, and does not wait for, verify or archive the receiver. |
 | The `paseo` skill also documents the CLI, which works without the Paseo tools. | Without the tools, start Paseo agents through the CLI only when the user asks. |
 
-Observed with a Fable 5.2 lead, one run each, read from the agents' session files:
+### What a Fable 5.2 lead did with the skills
+
+Each case below was one run, read from the agents' session files:
 
 - **Advisor.** Asked for "a second opinion from another model", the lead read the skill and the profiles, started one `[Advisor]` agent from `second-opinion` (Astra, `max`) with the marker and the no-edits line, ended its turn, then combined the advisor's verdict with its own and archived the agent.
 - **Committee.** `/skill:paseo-committee <problem>` started two `[Committee]` agents with the same prompt, one from `plan` (Opus 5.5, `max`) and one from `second-opinion` (Astra, `max`). The lead ended its turn after starting them and again after the first answer. Both members named the same cause and the same fix, so the lead ran no round between them, archived both and reported one plan. No file was changed.
 - **Handoff.** Asked to hand a task to the build profile, the lead started one `[Handoff]` agent from `build` with a briefing and no marker, turned its finish notification off, and did not wait for it or archive it. The receiver did the task.
 - **Reading the rule back.** Asked without tools how it would act, the lead chose one plan agent for a large new feature, a committee after two failed fixes, and native subagents instead of Paseo agents in a session without the Paseo tools. This shows how the lead reads the paragraph, not what it does.
 
-Things to know:
+### Costs and limits of the skills
+
+Know these before you rely on the skills:
 
 - **`paseo-advisor` is not the OMP Advisor.** The skill starts an agent the lead asks a question. The OMP Advisor reviews final answers by itself, and with the settings shipped here it reviews each advisor and committee member too, because each is a main OMP session. In the committee run its note made the lead correct one step of the plan.
 - **A committee costs two high-reasoning agents.** On a twelve-line file one member answered in three minutes and the other in twelve.
