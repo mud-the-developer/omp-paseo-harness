@@ -46,10 +46,10 @@ flowchart LR
 `--apply` 전에 읽는다. 파일만 생기는 것이 아니라 에이전트의 동작이 바뀐다.
 
 - **Claude Fable 5.2가 기본 모델이 된다.** `modelRoles.default`가 바뀌므로, 다른 모델을 고르지 않으면 새 OMP 세션은 여기서 시작한다.
-- **OMP 메인 세션마다 Advisor가 붙는다.** Paseo가 띄운 OMP 에이전트도 마찬가지다. 최종 답마다 모델 호출이 한 번 더 생긴다.
-- **에이전트에 승인 정책이 생긴다.** 지침 블록은 요청 범위 안의 커밋, 로컬 설치, 설정 수정을 묻지 않고 진행하게 하고, 위임도 묻지 않고 하게 한다. 파괴적인 작업, 자격 증명 노출, 구독 밖에서 생기는 API·연산 비용, 외부 게시는 사용자의 승인을 받게 한다. [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md)를 읽고, 자기 규칙과 다르면 먼저 고친다.
-- **Paseo에서는 OMP 리드가 다른 에이전트를 스스로 띄운다.** Paseo 도구가 주입된 뒤부터다. 코드 변경을 완료로 보고하기 전에 리뷰어를, 큰 작업에는 계획·구현·리뷰 에이전트를 띄운다.
-- **확장 컨텍스트가 켜진다.** OMP는 `extendedContext`를 "Use larger context windows where supported; may incur premium pricing"이라고 설명한다. 토큰 단위로 과금되는 경로를 쓰면 `omp/config.yml`에서 이 키를 지운다.
+- **OMP 메인 세션마다 Advisor가 붙는다.** Paseo가 띄운 OMP 에이전트도 마찬가지다. 최종 답마다 리뷰가 한 번 더 생기고, Advisor가 파일을 직접 읽으므로 리뷰 한 번에 모델 호출이 여러 번 나갈 수 있다.
+- **에이전트에 승인 정책이 생긴다.** 지침 블록은 요청 범위 안의 커밋, 로컬 설치, 설정 수정을 묻지 않고 진행하게 하고, 위임도 묻지 않고 하게 한다. 파괴적인 작업, 자격 증명의 노출·복사·커밋, 구독 밖에서 생기는 API·연산 비용, push나 배포 같은 외부 게시는 사용자의 승인을 받게 한다. [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md)를 읽고, 자기 규칙과 다르면 먼저 고친다.
+- **Paseo에서는 OMP 리드가 다른 에이전트를 스스로 띄운다.** Paseo 도구가 주입된 뒤부터다. 코드 변경을 완료로 보고하기 전에 리뷰어를 띄우고, 설계가 열려 있거나 여러 하위 시스템에 걸치거나 위험이 큰 작업에는 계획·구현·리뷰 에이전트를 따로 띄운다.
+- **확장 컨텍스트가 켜진다.** OMP는 `extendedContext`를 "Use larger context windows where supported; may incur premium pricing"이라고 설명한다. 토큰 단위로 과금되는 경로를 쓰면 설치하기 전에 `omp/config.yml`에서 `false`로 바꾼다. 한 번 설치한 뒤에는 줄을 지우는 것으로는 부족하다. 병합이 이미 있는 값을 그대로 두기 때문이다.
 
 ## 설치
 
@@ -80,7 +80,7 @@ paseo plugin install "$PWD/paseo/plugins/omp-usage"
 | `~/.omp/agent/extensions/model-harness.ts` | 교체한다. |
 | `~/.agents/model-harness.json` | 교체한다. |
 | `~/.omp/agent/AGENTS.md`, `APPEND_SYSTEM.md` | `<!-- BEGIN omp-paseo-harness -->`와 `<!-- END … -->` 사이의 블록을 더하고, 다음 실행부터는 그 블록만 바꾼다. 블록 밖은 한 바이트도 바꾸지 않는다. 두 표시 줄은 예약되어 있어서, 다른 곳에 표시가 나오는 파일은 거부한다. |
-| `~/.paseo/config.json` | 같은 방식으로 병합한다. 프로필과 모델은 `id`로 맞춘다. 관리하는 `id`의 항목은 통째로 바꾸므로 거기에 더해 둔 필드는 사라진다. 나머지 항목은 그대로 두고, 다른 모델의 `isDefault`는 지운다. 파일이 없으면 건너뛴다. |
+| `~/.paseo/config.json` | 같은 방식으로 병합한다. 프로필과 모델은 `id`로 맞춘다. 관리하는 `id`의 항목은 통째로 바꾸므로 거기에 더해 둔 필드는 사라지고, 같은 `id`의 둘째 항목은 지운다. 나머지 항목은 그대로 두고, 다른 모델의 `isDefault`는 지운다. 파일이 없으면 건너뛴다. |
 
 이미 있던 파일은 먼저 `~/.omp/config-backups/omp-paseo-harness-<시각>/`에 복사한다. 설치기는 OMP, Paseo, 플러그인을 설치하지 않고 어디에도 로그인하지 않는다. 데몬 비밀번호 해시가 들어 있는 `~/.paseo/config.json`은 읽고 다시 쓴다. 값은 그대로 옮기고, 파일과 백업은 원래 파일의 권한 비트를 유지한다. 다른 자격 증명 저장소는 읽지 않는다. 대상이 심볼릭 링크이거나, 하드 링크가 더 있거나, 올바른 UTF-8이 아니면 아무것도 쓰지 않고 멈춘다. 지우는 기능은 없다. 되돌리려면 있던 파일은 백업에서 복원하고, 설치기가 새로 만든 파일은 지운다.
 

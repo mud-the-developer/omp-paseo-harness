@@ -46,10 +46,10 @@ Orange is the Claude subscription, green ChatGPT, blue Gemini. The dotted line i
 Read this before `--apply`. The install changes how your agents behave, not only which files exist.
 
 - **Claude Fable 5.2 becomes the default model.** `modelRoles.default` is replaced, so a new OMP session starts there unless you pick another model.
-- **An Advisor runs on every main OMP session**, each OMP agent that Paseo starts included. That is one more model call per final answer.
-- **Your agents get an approval policy.** The instruction block lets an agent go ahead with commits, local installs and config edits that the request covers, and delegate without asking. It requires your approval for destructive actions, anything that exposes credentials, API or compute charges outside a subscription, and publishing. Read [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md), and edit it first if your own rules differ.
-- **Under Paseo, an OMP lead starts other agents by itself** once the Paseo tools are injected: a reviewer before it reports a code change done, and plan, build and review agents for larger work.
-- **Extended context is switched on.** OMP describes `extendedContext` as "Use larger context windows where supported; may incur premium pricing". Remove the key from `omp/config.yml` if you pay per token.
+- **An Advisor runs on every main OMP session**, each OMP agent that Paseo starts included. That is one more review per final answer, and a review can take several model calls because the Advisor reads files itself.
+- **Your agents get an approval policy.** The instruction block lets an agent go ahead with commits, local installs and config edits that the request covers, and delegate without asking. It requires your approval for destructive actions, for exposing, copying or committing credentials, for API or compute charges outside a subscription, and for publishing outside the machine such as a push or a deploy. Read [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md), and edit it first if your own rules differ.
+- **Under Paseo, an OMP lead starts other agents by itself** once the Paseo tools are injected: a reviewer before it reports a code change done, and separate plan, build and review agents for work with an open design, several subsystems or material risk.
+- **Extended context is switched on.** OMP describes `extendedContext` as "Use larger context windows where supported; may incur premium pricing". If you pay per token, set it to `false` in `omp/config.yml` before you install. Deleting the line is not enough once it has been installed, because the merge keeps the value you already have.
 
 ## Install
 
@@ -80,7 +80,7 @@ paseo plugin install "$PWD/paseo/plugins/omp-usage"
 | `~/.omp/agent/extensions/model-harness.ts` | Replaced. |
 | `~/.agents/model-harness.json` | Replaced. |
 | `~/.omp/agent/AGENTS.md`, `APPEND_SYSTEM.md` | A block between `<!-- BEGIN omp-paseo-harness -->` and `<!-- END … -->` is added, or replaced on a later run. Every byte outside the block is kept. The two marker lines are reserved: a file that mentions a marker anywhere else is refused. |
-| `~/.paseo/config.json` | Merged the same way. Profiles and models are matched by `id`: an entry with a managed id is replaced whole, so a field you added to it is gone; other entries are kept, and another model's `isDefault` is cleared. Skipped when the file does not exist. |
+| `~/.paseo/config.json` | Merged the same way. Profiles and models are matched by `id`: an entry with a managed id is replaced whole, so a field you added to it is gone, and a second entry with the same id is dropped. Other entries are kept, and another model's `isDefault` is cleared. Skipped when the file does not exist. |
 
 Files that existed are copied to `~/.omp/config-backups/omp-paseo-harness-<time>/` first. The installer does not install OMP, Paseo or any plugin, and does not log in anywhere. It reads and rewrites `~/.paseo/config.json`, which holds the daemon's password hash: the value is carried over, and the file and its backup keep the file's permission bits. It reads no other credential store. A target that is a symbolic link, has a second hard link or is not valid UTF-8 stops the run before anything is written. There is no uninstall: restore the backup for the files that existed, and delete the files the installer created.
 

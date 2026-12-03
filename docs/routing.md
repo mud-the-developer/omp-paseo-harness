@@ -109,7 +109,7 @@ compaction:
 
 Sessions compact at a fixed size: 300K tokens for Claude and Gemini, 380K and 400K for the two GPT models, keeping the most recent 48K. Without these values a model with a 1M window compacts only at 85% of it.
 
-`extendedContext` is what lets a session grow that far. OMP describes the setting as "Use larger context windows where supported; may incur premium pricing", and with it off OMP keeps models inside their standard-pricing window. Remove the key if you pay per token.
+`extendedContext` is what lets a session grow that far. OMP describes the setting as "Use larger context windows where supported; may incur premium pricing", and with it off OMP keeps models inside their standard-pricing window. If you pay per token, set it to `false` in `omp/config.yml` before you install.
 
 ## Things that are easy to get wrong
 
