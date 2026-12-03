@@ -14,11 +14,11 @@ The global instructions say when to read this skill; this skill says how to dele
 
 ## Native subagents first
 
-Delegate through the native `task` tool. Keep lookups, questions, tightly coupled work and contained multi-file changes direct. Use `scout` for read-only discovery, `task` for bounded edits and `reviewer` or `reviewer-claude` for review. Run at most four live workers across calls, queued and resumed ones included. Read [native delegation](references/native.md) before you run concurrent writers, replace or retry an uncertain dispatch, or integrate isolated results. Before compaction, save agent and task handles, decisions and the next action in task state.
+Delegate through the native `task` tool. Keep lookups, questions and small low-risk edits direct; staged work below is delegated even when it touches only a few files. Use `scout` for read-only discovery, `task` for bounded edits and `reviewer` or `reviewer-claude` for review. Run at most four live workers across calls, queued and resumed ones included. Read [native delegation](references/native.md) before you run concurrent writers, replace or retry an uncertain dispatch, or integrate isolated results. Before compaction, save agent and task handles, decisions and the next action in task state.
 
 ## Staged work
 
-Split work with an open design, several subsystems or material risk into plan, build and read-only review, in that order. Plan it yourself, or with the user when a decision is theirs; build in `task` subagents with disjoint file ownership, each concurrent writer in its own confirmed isolated checkout; review as below. You own integration and the final check.
+Split work with an open design, several subsystems or material risk into plan, build and read-only review, in that order. Plan it yourself, or with the user when a decision is theirs. Hand the build to `task` subagents instead of writing it yourself, with disjoint file ownership and each concurrent writer in its own confirmed isolated checkout; review as below. You own integration, fixes after review and the final check.
 
 ## Review
 
