@@ -146,3 +146,23 @@ paseo usage --refresh
 - The row icons are copies of the ones Paseo ships, under its [Apache-2.0 license](../paseo/plugins/omp-usage/icons/LICENSE.paseo.txt).
 
 Checked with `paseo usage` and `paseo usage --agent`. Not checked: the app's screen, and behavior after a daemon restart. The tests cover the quota reshaping in `server/quota-windows.mjs`; `index.server.ts` needs the Paseo SDK and is not loaded by them.
+
+## Community plugins next to this setup
+
+Eight plugins from the [Paseo plugin registry](https://plugins.paseo.sh/index.json) were tried on Paseo 0.18.2 with every agent on the bundled `omp` provider (OMP 19.2.1). This repository does not install them. A plugin's server code runs unsandboxed as the daemon user and can read the OMP login store, so read the pinned source before you install one.
+
+| Registry ID | What happened |
+| --- | --- |
+| `omercnet/omp` | Loads. It registers a second provider, `omp-plugin`, and keeps it hidden until it is configured; `paseo provider ls` did not change. Leave it off, because the profiles and the delegation rule assume the bundled provider. |
+| `po-trottier/omp-roles` | Loads. `/switch @smol` sent to an `omp` agent answered `Session-only model: …`, and Paseo's model field followed. |
+| `panrafal/agents-history`, `opennavo/phone-notify` | Do not install as published. The 0.18.2 plugin compiler stops with `Could not resolve type dependency "@getpaseo/client"` on a type-only import. Taking the same types from `@getpaseo/plugin/server` fixes it ([the pull request for agents-history](https://github.com/panrafal/paseo-plugins/pull/16)); both then load from a patched local folder. |
+| `moyf/sidechat` | Loads and answers. `/btw` promises an advice-only thread, but it looks for a session mode named like `plan` or `read`. The `omp` provider has `full`, `write` and `ask`, so the thread started in `full`, where tools run without asking. A local patch passes `ask` for `omp`: reads stay free, and write and exec tools need approval. |
+| `sm1ee/session-janitor` | Loads in preview. Its automatic cleanup deletes sessions for good and was left off. |
+| `geoqiao/math-renderer`, `tomgrin10/vitals` | Load. The vitals agent tool is attached only for the `claude` and `codex` providers, so `omp` agents do not get it. |
+
+- No plugin registers a usage source, and the rows of `paseo usage` did not change.
+- The settings screen of `omercnet/omp` runs `omp config set` and `omp update` when you press its buttons. That edits the `config.yml` this installer manages, and it replaces the OMP binary.
+- *From source:* Paseo's composer prefers a plugin's slash command over a provider command of the same name. The `omp` provider lists `switch` but not `btw` or `fork`, so sidechat's commands hide nothing.
+- A sidechat thread is one more session on the model Paseo recorded for the main session, started at the provider's default thinking level.
+
+Checked with `paseo plugin ls`, the plugin logs, each plugin's RPC, one turn of an `omp` agent, `/switch` and `/btw`. Not checked: the app's screens, phone delivery, `/side` and `/fork`, the automatic cleanup, the settings screen of `omercnet/omp`, and behavior after a daemon restart.
