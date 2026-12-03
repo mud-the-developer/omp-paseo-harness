@@ -16,7 +16,7 @@ The configuration names two Gemini models, `antigravity-acp-provider/gemini-4-ne
 | Extension | [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider) 0.3.5 (MIT). Needs Node.js 22.19 or later. |
 | CLI | Google's `agy`, 1.5.3 or later, on the `PATH` of whatever starts OMP |
 | Model names | `antigravity-acp-provider/<model>`. Not the built-in `antigravity-cli/*`. |
-| Used by | Paseo `review` and `routine-review`; the last fallback of most chains |
+| Used by | Second candidate in OMP's `review` and `review_claude` roles; starting model for the opt-in Paseo profiles `review` and `routine-review`; final fallback in several chains |
 
 ## Steps
 

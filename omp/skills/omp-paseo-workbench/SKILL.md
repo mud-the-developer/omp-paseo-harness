@@ -1,36 +1,48 @@
 ---
 name: omp-paseo-workbench
 description: >-
-  Lead Paseo agents and complex native delegation: profiles, briefs,
-  workspaces, waiting, reports. Use before creating, prompting or archiving a
-  Paseo agent or workspace, or for parallel writers, isolation or integrating
-  subagent work.
+  How to delegate: native subagents, staged plan/build/review, choosing the
+  reviewer, briefs, and Paseo agents when the user asks for one. Read before
+  work with an open design, several subsystems or material risk, before
+  delegating, before starting or archiving a Paseo agent, and before reporting
+  a code or behavior change done.
 ---
 
 # OMP and Paseo workbench
 
-The global instructions say when to delegate; this skill says how. If your prompt starts with `WORKBENCH_WORKER`, do only your slice and report back; start no agents and ask the user nothing.
+The global instructions say when to read this skill; this skill says how to delegate. If your prompt starts with `WORKBENCH_WORKER`, do only your slice and report to the parent agent; start no agents and ask the user nothing.
+
+## Native subagents first
+
+Delegate through the native `task` tool. Keep lookups, questions, tightly coupled work and contained multi-file changes direct. Use `scout` for read-only discovery, `task` for bounded edits and `reviewer` or `reviewer-claude` for review. Run at most four live workers across calls, queued and resumed ones included. Read [native delegation](references/native.md) before you run concurrent writers, replace or retry an uncertain dispatch, or integrate isolated results. Before compaction, save agent and task handles, decisions and the next action in task state.
+
+## Staged work
+
+Split work with an open design, several subsystems or material risk into plan, build and read-only review, in that order. Plan it yourself, or with the user when a decision is theirs; build in `task` subagents with disjoint file ownership, each concurrent writer in its own confirmed isolated checkout; review as below. You own integration and the final check.
+
+## Review
+
+Before you report a code or behavior change done, including one you made directly, have a reviewer check the diff read-only. Skip this for documentation, comments, formatting and renames.
+
+Pick the reviewer by the family of the model that wrote the change, not your own: `reviewer-claude` (starts on Claude) when a GPT model wrote it, `reviewer` (starts on GPT) when a Claude model wrote it, either one for Gemini. Fallback can move a reviewer to another family, so check which model actually ran. A review on the writer's family does not count as independent: say so in the report, and rerun on another family when quota allows.
 
 ## Brief
 
-Start each agent's prompt with `WORKBENCH_WORKER` followed by a self-contained brief. A native subagent does not get `AGENTS.md`, and no agent sees your conversation. Give the goal and acceptance, exact inputs and revision, settled decisions, edit authority (read-only or the paths it owns), the artifact language, skills to read by resolved path, the checks it may run (shared builds and tests stay with you) and what to return: status, evidence, changed paths, checks run, blockers. State its limits: no agents of its own and no questions to the user. Destructive actions, exposing or copying secrets, paid non-subscription charges, pushes, uploads and other external publishing need the user's authorization: name the authorized action and its scope in the brief, never credential values or private grants; without it the worker stops and reports to you. Tell planners and reviewers not to edit files. Do not forward secrets or whole transcripts.
+A native subagent does not get `AGENTS.md`, and no agent sees your conversation. Give the goal and acceptance, exact inputs and revision, settled decisions, edit authority (read-only or the paths it owns), the artifact language, skills to read by resolved path, the checks it may run (shared builds and tests stay with you) and what to return: status, evidence, changed paths, checks run, blockers. State its limits: no agents of its own, no questions to the user, and report to you. Destructive actions, exposing or copying secrets, charges beyond the existing subscriptions, pushes, uploads and other external publishing need the user's authorization: name the authorized action and its scope in the brief, never credential values or private grants; without it the worker stops and reports to you. A brief never grants more than you hold. Tell planners and reviewers not to edit files. Do not forward secrets or whole transcripts. When the report comes back, check that the worker kept these limits before you accept its work.
 
 ## Paseo agents
 
-Keep lookups, questions and contained edits direct, and keep native subagents for read-only scouting and small slices. Call `list_profiles` and choose each stage by its `notes`; do a stage yourself when you already run that profile's model. Pass the profile's provider and model as `provider/model` with its thinking option, and set a mode only when the profile names one, because an unattended agent cannot answer permission prompts.
+Start a Paseo agent only when the user asks for one; without the Paseo tools, use the `paseo` CLI only then. Start its prompt with `WORKBENCH_WORKER` and the brief above, except for a handoff. Call `list_profiles` and choose by each profile's `notes`; a profile the user names wins. Pass the profile's provider and model as `provider/model` with its thinking option, and set a mode only when the profile names one, because an unattended agent cannot answer permission prompts.
 
-Create a Paseo agent in your own workspace by leaving `workspaceId` out, a sole builder included, and do not edit that checkout while the builder works. For work in another directory, call `list_workspaces` with `includeBackground: true` and pass the `workspaceId` that matches. Create a workspace only when none matches or for concurrent writers, who each get a worktree workspace, and pass `background: true` so it stays out of the user's sidebar, or `false` when the user wants to watch it. This overrides the advice in `paseo` and in the tool description to leave `background` out.
+Create the agent in your own workspace by leaving `workspaceId` out, and do not edit that checkout while it writes; keep one writer per checkout. For work in another directory, call `list_workspaces` with `includeBackground: true` and pass the matching `workspaceId`. Create a workspace only when none matches or for concurrent writers, who each get a worktree workspace, and pass `background: true` unless the user wants to watch it.
 
-In Paseo sessions the default Collapse turns view folds the earlier replies of a finished turn and keeps the last one. That is why the wait message is one line with no partial results, and why a reply after the report in the same turn, for example after an Advisor note, gives the full updated report. Verify the integrated result yourself, then archive the agents you created. Report which profile did each stage.
+A Paseo agent's result arrives as a new message after your turn ends. When the next step depends on it, say in one line what is pending and end your turn instead of polling. Paseo's default Collapse turns view keeps only the last reply of a finished turn, so give no partial results in that line, and if you reply again after the completion report in the same turn, give the full updated report. Verify the result yourself, then archive the agents you created, unless the user asks to keep one. Before you archive an agent, check what archiving stops, archives or removes: it interrupts a running agent, archives its subagents with it and drops its queued messages. Never archive a workspace. Report which profile did each stage.
 
-## Paseo's own skills
+With Paseo's skills installed, `paseo` is the tool reference and this skill still decides when and how to delegate.
 
-With Paseo's skills installed (`paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff`), `paseo` is the tool reference and the global instructions and this skill still decide when to delegate and to which profile; a profile the user names wins. Every profile here uses the `omp` provider, so read the part of a profile's model before the first `/` as its provider family.
+- An advisor or a committee (`paseo-advisor`, `paseo-committee`) runs only when the user asks. It is analysis: add the skill's no-edits suffix to the brief and archive those agents after you report their result, unless the user asks to keep one.
+- A handoff (`paseo-handoff`) gives the task away: write its briefing without `WORKBENCH_WORKER` so the receiver can lead, stop working on that task, leave its checkout to the receiver, and do not wait for, verify or archive the receiver or its workspace.
 
-- An advisor or a committee is analysis: add the skill's no-edits suffix to the `WORKBENCH_WORKER` brief, and archive those agents after you report their result, unless the user asks to keep one.
-- Form a committee only when the user asks for one or after two failed attempts at the same problem; it then stands in for the plan stage, which is otherwise one agent.
-- A handoff gives the task away: write its briefing without `WORKBENCH_WORKER` so the receiver can lead, stop working on that task, leave its checkout to the receiver, and do not wait for, verify or archive the receiver or its workspace.
+## Report
 
-## Native subagents
-
-Keep tightly coupled work and contained multi-file changes direct. Read [native delegation](references/native.md) before you run concurrent writers, replace or retry an uncertain dispatch, or integrate isolated results. Before compaction, save agent and task handles, decisions and the next action in task state.
+Close the finished todos and write one completion report: what changed, the checks you ran and their results, which model reviewed and whether that review was independent, and what you did not verify.

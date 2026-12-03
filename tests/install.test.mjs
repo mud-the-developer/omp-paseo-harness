@@ -7,6 +7,8 @@ import { merge, withBlock } from "../scripts/install.mjs";
 const repo = resolve(import.meta.dir, "..");
 const BEGIN = "<!-- BEGIN omp-paseo-harness -->";
 const END = "<!-- END omp-paseo-harness -->";
+const APPEND_SYSTEM = ".omp/agent/APPEND_SYSTEM.md";
+const oldAppendBlock = `${BEGIN}\nFormer managed instructions.\n${END}\n`;
 
 const homes = [];
 async function newHome() {
@@ -65,6 +67,9 @@ test("an empty home gets the OMP files, and Paseo is skipped until its config ex
   expect(await readFile(join(home, ".omp/agent/extensions/model-harness.ts"), "utf8")).toBe(
     await readFile(join(repo, "omp/extensions/model-harness.ts"), "utf8"),
   );
+  expect(await readFile(join(home, ".omp/agent/agents/reviewer-claude.md"), "utf8")).toBe(
+    await readFile(join(repo, "omp/agents/reviewer-claude.md"), "utf8"),
+  );
   for (const file of ["SKILL.md", "references/native.md"]) {
     expect(await readFile(join(home, ".agents/skills/omp-paseo-workbench", file), "utf8")).toBe(
       await readFile(join(repo, "omp/skills/omp-paseo-workbench", file), "utf8"),
@@ -74,6 +79,7 @@ test("an empty home gets the OMP files, and Paseo is skipped until its config ex
   const named = (await readFile(join(home, ".omp/agent/AGENTS.md"), "utf8")).match(/Read the `([a-z0-9-]+)` skill/)[1];
   expect(await readFile(join(home, ".agents/skills", named, "SKILL.md"), "utf8")).toContain(`name: ${named}\n`);
   expect(await readFile(join(home, ".omp/agent/AGENTS.md"), "utf8")).toStartWith(BEGIN);
+  expect(await lstat(join(home, APPEND_SYSTEM)).catch(error => error.code)).toBe("ENOENT");
   expect(await readdir(home)).not.toContain(".paseo");
 
   const second = await install(home, "--apply");
@@ -95,6 +101,7 @@ test("an existing setup keeps everything the harness does not manage", async () 
   ].join("\n");
   const configPath = await put(home, ".omp/agent/config.yml", localConfig);
   const agentsPath = await put(home, ".omp/agent/AGENTS.md", "# Mine\n\nKeep this.\n");
+  const agentPath = await put(home, ".omp/agent/agents/reviewer-claude.md", "# Old reviewer\n");
   const localPaseo = {
     version: 1,
     daemon: {
@@ -128,6 +135,7 @@ test("an existing setup keeps everything the harness does not manage", async () 
 
   const agents = await readFile(agentsPath, "utf8");
   expect(agents).toStartWith(`# Mine\n\nKeep this.\n\n${BEGIN}\n`);
+  expect(await readFile(agentPath, "utf8")).toBe(await readFile(join(repo, "omp/agents/reviewer-claude.md"), "utf8"));
 
   const paseo = await json(paseoPath);
   const shipped = await json(join(repo, "paseo/config.json"));
@@ -153,12 +161,98 @@ test("an existing setup keeps everything the harness does not manage", async () 
   const [backup] = await readdir(backupRoot);
   expect(stdout).toContain(join(backupRoot, backup));
   expect(await readFile(join(backupRoot, backup, ".omp/agent/config.yml"), "utf8")).toBe(localConfig);
+  expect(await readFile(join(backupRoot, backup, ".omp/agent/agents/reviewer-claude.md"), "utf8")).toBe("# Old reviewer\n");
   expect(await json(join(backupRoot, backup, ".paseo/config.json"))).toEqual(localPaseo);
   expect((await stat(join(backupRoot, backup, ".paseo/config.json"))).mode & 0o777).toBe(0o600);
 
   const again = await install(home, "--apply");
   expect(again.stdout).toContain("Nothing to change.");
   expect(await readdir(backupRoot)).toEqual([backup]);
+});
+
+test("the old append block is removed and the user's text and permissions are retained", async () => {
+  const home = await newHome();
+  const mine = "\uFEFFLocal instructions: café. \r\n";
+  const legacy = `${mine}\n${oldAppendBlock}`;
+  const path = await put(home, APPEND_SYSTEM, legacy, 0o640);
+
+  const dry = await install(home, "--only", "omp");
+  expect(dry.code).toBe(0);
+  expect(dry.stdout).toMatch(/remove\s+\.omp\/agent\/APPEND_SYSTEM\.md/);
+  expect(await readFile(path, "utf8")).toBe(legacy);
+  expect(await readdir(join(home, ".omp"))).toEqual(["agent"]);
+
+  const apply = await install(home, "--apply", "--only", "omp");
+  expect(apply.code).toBe(0);
+  expect(await readFile(path, "utf8")).toBe(mine);
+  expect((await stat(path)).mode & 0o777).toBe(0o640);
+  const backupRoot = join(home, ".omp/config-backups");
+  const [backup] = await readdir(backupRoot);
+  expect(await readFile(join(backupRoot, backup, APPEND_SYSTEM), "utf8")).toBe(legacy);
+  expect((await install(home, "--apply")).stdout).toContain("Nothing to change.");
+  expect(await readdir(backupRoot)).toEqual([backup]);
+});
+
+test("an old append block between user instructions is removed without altering either side", async () => {
+  const home = await newHome();
+  const before = "First.\r\n\r\n";
+  const after = "\r\nLast.  ";
+  const path = await put(home, APPEND_SYSTEM, before + oldAppendBlock.replaceAll("\n", "\r\n") + after);
+
+  const { code } = await install(home, "--apply");
+  expect(code).toBe(0);
+  expect(await readFile(path, "utf8")).toBe(before + after);
+});
+
+test("an append file containing only the old block is backed up and deleted", async () => {
+  const home = await newHome();
+  const path = await put(home, APPEND_SYSTEM, oldAppendBlock);
+
+  const { code } = await install(home, "--apply");
+  expect(code).toBe(0);
+  expect(await lstat(path).catch(error => error.code)).toBe("ENOENT");
+  const backupRoot = join(home, ".omp/config-backups");
+  const [backup] = await readdir(backupRoot);
+  expect(await readFile(join(backupRoot, backup, APPEND_SYSTEM), "utf8")).toBe(oldAppendBlock);
+});
+
+test("an append file without managed markers is left alone", async () => {
+  const home = await newHome();
+  const mine = "\uFEFF# Mine\r\n\r\nKeep this.\r\n";
+  const path = await put(home, APPEND_SYSTEM, mine, 0o640);
+
+  const { code } = await install(home, "--apply");
+  expect(code).toBe(0);
+  expect(await readFile(path, "utf8")).toBe(mine);
+  expect((await stat(path)).mode & 0o777).toBe(0o640);
+  expect(await readdir(join(home, ".omp"))).toEqual(["agent"]);
+});
+
+test("a linked append file without managed markers does not stop the install", async () => {
+  const home = await newHome();
+  const elsewhere = await put(home, "dotfiles/APPEND_SYSTEM.md", "# Mine\n");
+  await mkdir(join(home, ".omp/agent"), { recursive: true });
+  await symlink(elsewhere, join(home, APPEND_SYSTEM));
+
+  const { code } = await install(home, "--apply");
+  expect(code).toBe(0);
+  expect((await lstat(join(home, APPEND_SYSTEM))).isSymbolicLink()).toBe(true);
+  expect(await readFile(elsewhere, "utf8")).toBe("# Mine\n");
+});
+
+test("malformed markers in an old append file stop planning before any write", async () => {
+  for (const broken of [`${BEGIN}\n`, `${END}\n`, `${END}\n${BEGIN}\n`, oldAppendBlock.repeat(2), `${oldAppendBlock}Text: ${BEGIN}\n`]) {
+    const home = await newHome();
+    const path = await put(home, APPEND_SYSTEM, broken);
+
+    const { stderr, code } = await install(home, "--apply");
+    expect(code).toBe(1);
+    expect(stderr).toContain("expected one BEGIN and one END");
+    expect(await readFile(path, "utf8")).toBe(broken);
+    expect(await readdir(home)).toEqual([".omp"]);
+    expect(await readdir(join(home, ".omp"))).toEqual(["agent"]);
+    expect(await readdir(join(home, ".omp/agent"))).toEqual(["APPEND_SYSTEM.md"]);
+  }
 });
 
 test("--only limits the run to one part", async () => {

@@ -25,13 +25,14 @@ A role value is a comma list. OMP picks **the first candidate whose provider is 
 | `task` | Sol, Opus 5.5, Neon | Implementation subagents |
 | `smol` | Sol, Haiku 5.5, Hydrogen | `scout` and `sonic` subagents, commit messages |
 | `review` | Astra `high`, Neon `high`, Fable `max` | The `reviewer` subagent |
+| `review_claude` | Opus 5.5 `high`, Neon `high` | The `reviewer-claude` subagent |
 | `prewalk` | Sol `high`, Sonnet 5.5 `high` | The target of `/prewalk` |
 | `judge` | Haiku 5.5 | OMP's internal classifier |
 | `advisor` | Astra `high`, Opus 5.5 `high` | The Advisor |
 
 **The lead is Claude and the hands are GPT.** Anthropic recommends Fable 5.2 for directing subagents and suggests starting at `medium` ([Which Claude model should you build with](https://claude.dev/blog/which-claude-model-should-you-build-with/)). Fable has a weekly limit of its own inside the Claude subscription, so the work it hands out goes to another subscription: `task` and `smol` start on Sol.
 
-**Review starts in a different family than the one that wrote the code.** The `reviewer` subagent starts on Astra. The Paseo review profiles start on Gemini.
+**Choose the native reviewer by the writer's model family.** For GPT-authored changes, use `reviewer-claude` (starts on Opus 5.5); for Claude-authored changes, use `reviewer` (starts on Astra); for Gemini-authored changes, either. Check which model actually ran, since fallback can change families. If the reviewer ran on the writer's family, report that the review was not independent and rerun it on another family when quota allows. The separate Paseo review profiles are used only on request.
 
 **The Google route comes last in every list.** It runs through an ACP bridge that cannot set `tool_choice` or a response format, and a short review took 25 to 72 seconds on the workstation this comes from. It is a fallback and a reviewer, not a worker.
 
@@ -43,7 +44,7 @@ A role value is a comma list. OMP picks **the first candidate whose provider is 
 | --- | --- | --- |
 | Fable 5.2 | `default`, `slow`, `plan` | Opus 5.5 → Astra → Neon |
 | Astra | Paseo `build` and `second-opinion`, `reviewer`, Advisor | Opus 5.5 → Neon |
-| Opus 5.5 | Paseo `plan` | Astra → Neon |
+| Opus 5.5 | Paseo `plan`, `reviewer-claude` (`review_claude`) | Astra → Neon |
 | Haiku 5.5 | Paseo `quick` | Sol → Hydrogen |
 | Neon at `xhigh` or `max` | Paseo `review` | Opus 5.5 → Astra |
 | Neon at `high` or below | Paseo `routine-review` | Sol → Sonnet 5.5 |
@@ -53,7 +54,7 @@ How the chains are read:
 - **Fable goes to Opus first.** When only Fable's weekly limit is gone, the lead stays on Claude. Astra and Neon follow when the whole Claude subscription is out.
 - **The two review profiles share a model, so their chains are split by thinking level.** The key `…gemini-4-neon:xhigh` matches sessions at `xhigh` or `max`; the key without a level matches the rest. A deep review falls back to Opus 5.5, a quick one to Sol.
 - **Sol has no key.** Subagents move to the next candidate of their role instead: `task` goes Sol → Opus 5.5 → Neon, `scout` and `sonic` go Sol → Haiku 5.5 → Hydrogen. A Sol key would force one chain on both.
-- **A model key wins over a role key.** The `reviewer` subagent starts on Astra, so when Astra fails it follows the Astra chain to Opus 5.5, not the `review` role's next candidate.
+- **A model key wins over a role key.** If Astra fails in `reviewer`, its chain goes to Opus 5.5, not the next candidate in `review`. If Opus 5.5 fails in `reviewer-claude`, its chain goes to Astra, not the next candidate in `review_claude`.
 - **`default` is for models without a key**, such as a session moved to Sol by `/prewalk`, or a model picked by hand. Without it, a Sol session whose Codex connection was down only retried.
 - **`judge` has a chain so that OMP does not add its own.** Without the key OMP appends built-in judge candidates from other providers.
 

@@ -3,7 +3,7 @@
 [![test](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml/badge.svg)](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A Claude lead, GPT workers and a Gemini reviewer, each with a way out to the other two subscriptions.**
+**A Claude lead, native GPT workers, and read-only review across model families. Paseo agents are opt-in.**
 
 This is the configuration one workstation uses to run three coding subscriptions side by side (Claude, ChatGPT Codex and Google Antigravity) through [OMP](https://omp.sh) and [Paseo](https://github.com/getpaseo/paseo). It ships the config files, an installer that merges them into yours, and tests that keep the pieces consistent.
 
@@ -14,31 +14,30 @@ This is the configuration one workstation uses to run three coding subscriptions
 flowchart LR
     you([You]) --> lead["Lead<br/>Claude Fable 5.2"]
     advisor["Advisor<br/>GPT-6.2 Astra"] -.-> lead
-    lead -- "small slices" --> sub["Subagents<br/>GPT-6.2 Sol"]
-    lead -- "larger or<br/>risky work" --> plan["Paseo plan<br/>Claude Opus 5.5"]
-    plan --> build["Paseo build<br/>GPT-6.2 Astra"] --> review["Paseo review<br/>Gemini 4 Neon"]
-    lead -- "before reporting<br/>a change" --> routine["Paseo<br/>routine-review<br/>Gemini 4 Neon"]
+    lead -- "builds and small slices" --> sub["Native subagents<br/>GPT-6.2 Sol"]
+    lead -- "before reporting a code<br/>or behavior change" --> pick{"Who wrote it?"}
+    pick -- "Claude or Gemini" --> review["reviewer<br/>GPT-6.2 Astra"]
+    pick -- "GPT or Gemini" --> reviewClaude["reviewer-claude<br/>Claude Opus 5.5"]
+    lead -. "on request" .-> paseo["Paseo profiles"]
 
     classDef claude fill:#fbe9dc,stroke:#c2703d,color:#1f2328
     classDef gpt fill:#dff3e8,stroke:#2f8f5b,color:#1f2328
-    classDef gemini fill:#e2e8ff,stroke:#4f6bd8,color:#1f2328
-    class lead,plan claude
-    class advisor,sub,build gpt
-    class review,routine gemini
+    class lead,reviewClaude claude
+    class advisor,sub,review gpt
 ```
 
-Orange is the Claude subscription, green ChatGPT, blue Gemini. The dotted line is the Advisor, which reads the lead's final answer. Every model in the picture has a fallback chain that reaches the other two subscriptions, and every model gets one to four lines of prompt rules written for its family.
+Orange marks Claude and green marks GPT. The Advisor reads the lead's final answer. Either reviewer can start for Gemini-authored changes; the lead checks which model actually ran, since fallback can change families.
 
 ## What you get
 
 | Piece | What it does | File |
 | --- | --- | --- |
-| Roles | The lead runs on Claude Fable 5.2. Subagents run on GPT-6.2 Sol, the `reviewer` subagent on Astra. | [`omp/config.yml`](omp/config.yml) |
+| Roles | The lead starts on Claude Fable 5.2, implementation subagents on GPT-6.2 Sol, `reviewer` on Astra and `reviewer-claude` on Opus 5.5. | [`omp/config.yml`](omp/config.yml), [`omp/agents/`](omp/agents/) |
 | Fallback chains | When a model fails or its quota runs low, the session moves to another model, and from there to another subscription, instead of stopping. | [`omp/config.yml`](omp/config.yml) |
 | Advisor | A model from another family reads each main session's final answer and wakes the lead when it finds a problem. | [`omp/config.yml`](omp/config.yml) |
 | Model harness | An OMP extension appends a short rule set to the system prompt, chosen by model family. | [`omp/model-harness.json`](omp/model-harness.json) |
-| Instructions | The approval boundary, a short block that tells a lead when to hand work to a Paseo profile, and a skill that says how. | [`omp/instructions/`](omp/instructions/), [`omp/skills/`](omp/skills/) |
-| Paseo profiles | Six agent profiles: `plan`, `build`, `review`, `routine-review`, `second-opinion`, `quick`. | [`paseo/config.json`](paseo/config.json) |
+| Instructions | The approval boundary, a short block that defaults to native delegation, and a skill for staged work, review and requested Paseo agents. | [`omp/instructions/`](omp/instructions/), [`omp/skills/`](omp/skills/) |
+| Paseo profiles | Six profiles for requested Paseo agents or handoffs: `plan`, `build`, `review`, `routine-review`, `second-opinion`, `quick`. | [`paseo/config.json`](paseo/config.json) |
 | Usage plugin | Shows each Codex login and the Antigravity quota in Paseo's usage list. | [`paseo/plugins/omp-usage/`](paseo/plugins/omp-usage/) |
 
 ## What changes once it is installed
@@ -48,7 +47,7 @@ Read this before `--apply`. The install changes how your agents behave, not only
 - **Claude Fable 5.2 becomes the default model.** `modelRoles.default` is replaced, so a new OMP session starts there unless you pick another model.
 - **An Advisor runs on every main OMP session**, each OMP agent that Paseo starts included. That is one more review per final answer, and a review can take several model calls because the Advisor reads files itself.
 - **Your agents get an approval policy.** The instruction block lets an agent go ahead with commits, local installs and config edits that the request covers, and delegate without asking. It requires your approval for destructive actions, for exposing, copying or committing credentials, for API or compute charges outside a subscription, and for publishing outside the machine such as a push or a deploy. Read [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md), and edit it first if your own rules differ.
-- **Under Paseo, an OMP lead starts other agents by itself** once the Paseo tools are injected: a reviewer before it reports a code change done, and separate plan, build and review agents for work with an open design, several subsystems or material risk.
+- **The OMP lead delegates through native subagents, even under Paseo.** For work with an open design, several subsystems or material risk, the lead plans, native subagents build, and a reviewer checks the diff read-only. Code and behavior changes get that check before the lead reports them done. The lead starts Paseo agents only when you ask.
 - **Paseo's own skills are optional.** If you install `paseo`, `paseo-advisor`, `paseo-committee` and `paseo-handoff` from the Paseo app, the `omp-paseo-workbench` skill installed here says how they combine with the delegation rule. See [Paseo's own skills](docs/paseo.md#paseos-own-skills).
 - **Extended context is switched on.** OMP describes `extendedContext` as "Use larger context windows where supported; may incur premium pricing". If you pay per token, set it to `false` in `omp/config.yml` before you install. Deleting the line is not enough once it has been installed, because the merge keeps the value you already have.
 
@@ -78,10 +77,12 @@ paseo plugin install "$PWD/paseo/plugins/omp-usage"
 | Target | How |
 | --- | --- |
 | `~/.omp/agent/config.yml` | Merged key by key. Keys you have and this repository does not are kept. A list is replaced whole. When the file changes it is rewritten and loses its comments. |
-| `~/.omp/agent/extensions/model-harness.ts` | Replaced. |
+| `~/.omp/agent/extensions/model-harness.ts`, `~/.omp/agent/agents/reviewer-claude.md` | Replaced. |
 | `~/.agents/model-harness.json`, `~/.agents/skills/omp-paseo-workbench/` | Replaced. |
-| `~/.omp/agent/AGENTS.md`, `APPEND_SYSTEM.md` | A block between `<!-- BEGIN omp-paseo-harness -->` and `<!-- END … -->` is added, or replaced on a later run. Every byte outside the block is kept. The two marker lines are reserved: a file that mentions a marker anywhere else is refused. |
+| `~/.omp/agent/AGENTS.md` | A block between `<!-- BEGIN omp-paseo-harness -->` and `<!-- END … -->` is added, or replaced on a later run. Every byte outside the block is kept. The two marker lines are reserved: a file that mentions a marker anywhere else is refused. |
 | `~/.paseo/config.json` | Merged the same way. Profiles and models are matched by `id`: an entry with a managed id is replaced whole, so a field you added to it is gone, and a second entry with the same id is dropped. Other entries are kept, and another model's `isDefault` is cleared. Skipped when the file does not exist. |
+
+The installer removes its earlier managed block from `~/.omp/agent/APPEND_SYSTEM.md` and deletes the file if nothing remains.
 
 Files that existed are copied to `~/.omp/config-backups/omp-paseo-harness-<time>/` first. The installer does not install OMP, Paseo or any plugin, and does not log in anywhere. It reads and rewrites `~/.paseo/config.json`, which holds the daemon's password hash: the value is carried over, and the file and its backup keep the file's permission bits. It reads no other credential store. The installer stops before writing if a target is a symbolic link, has a second hard link or is not valid UTF-8, or if the skill folder it installs or its `references` folder is a symbolic link or not a folder. There is no uninstall: restore the backup for the files that existed, and delete the files the installer created.
 
@@ -96,9 +97,10 @@ Files that existed are copied to `~/.omp/config-backups/omp-paseo-harness-<time>
 | `task` | GPT-6.2 Sol, then Opus 5.5, then Gemini 4 Neon | Implementation subagents |
 | `smol` | GPT-6.2 Sol, then Haiku 5.5, then Gemini 4 Hydrogen | `scout` and `sonic` subagents, commit messages |
 | `review` | GPT-6.2 Astra `high`, then Neon `high`, then Fable `max` | The `reviewer` subagent |
+| `review_claude` | Claude Opus 5.5 `high`, then Neon `high` | The `reviewer-claude` subagent |
 | `advisor` | GPT-6.2 Astra `high`, then Opus 5.5 `high` | The Advisor on every main session |
 
-**Paseo profiles**
+**Paseo profiles (on request, not used for automatic delegation)**
 
 | Profile | Model | The lead picks it for |
 | --- | --- | --- |
@@ -124,7 +126,7 @@ OMP reads the quota report before each request and switches when 10% or less is 
 
 ## The rules each model gets
 
-The harness is deliberately thin. Approval boundaries and when to delegate live in the global instructions, and how to delegate under Paseo in the `omp-paseo-workbench` skill; the harness only counters habits that are specific to a model family.
+The harness is deliberately thin. Approval boundaries and when to delegate live in the global instructions. The `omp-paseo-workbench` skill explains native delegation and how to handle requested Paseo agents. The harness only counters habits specific to a model family.
 
 **GPT-6.2 Sol and Astra**
 
@@ -167,13 +169,14 @@ Checked on one Linux workstation with OMP 19.2.1, Paseo 0.18.2 and Bun 1.4.4:
 - The Advisor returned a `blocker` to an agent that had fixed one of two bugs and skipped the tests. The agent woke up, fixed the rest and ran them. The Advisor was Fable 5.2 in that run. Astra, the Advisor shipped here, returned a `blocker` on the same task in 9 seconds.
 - A lead given a one-sentence README edit made it directly. Given a data-corruption bug, it read the profiles, started a `plan` agent, ended its turn, built from the plan, started a review agent, and archived both. The lead was Astra at the time. With the Fable lead, the staged plan, build and review run has not been repeated.
 - With Paseo's skills installed, a Fable lead ran an advisor, a committee and a handoff the way the instructions described at the time. [docs/paseo.md](docs/paseo.md#paseos-own-skills) has what each run did. The delegation steps have since moved into the `omp-paseo-workbench` skill; one routine-review run with it went as described, and those three have not been run again.
+- After delegation moved to native subagents, a Fable lead ran four checks once each. A bug fix it handed to a `task` subagent was made on Sol and reviewed by `reviewer-claude` on Opus 5.5; the lead checked the model that ran and that the worker kept the brief's limits. A "review only" request ended without edits or commits. Asked to start a Paseo agent, the lead used the `quick` profile in its own workspace with a `WORKBENCH_WORKER` brief, and the agent reported back without asking anything; the lead left that agent unarchived, so the skill now says to archive, which has not been rerun. A staged plan, build and review run with native subagents has not been tried.
 
 Not checked:
 
 - Whether the harness rules change model behavior. The tests cover that the right block is injected, nothing more.
 - Running out of Claude or Codex quota for real. Only Gemini ran out.
 - A response from Gemini 4 Hydrogen. It was added after the Gemini quota was gone.
-- Applying the installer to a home directory that is in use. The tests apply it to temporary directories. On the source workstation only a dry run was made: it reported the config values, the rules, the extension and the Paseo settings as already present, and would have added the two instruction blocks.
+- Applying the installer to a home directory that is in use. The tests apply it to temporary directories. On the source workstation only a dry run of an earlier installer was made: it reported the config values, the rules, the extension and the Paseo settings as already present, and would have added two instruction blocks.
 - Windows and macOS.
 
 Model names are the ones current in December 2026. When they change, change the three files together and run `bun test`: the tests fail when a role, a chain, a profile and the harness rules stop agreeing.

@@ -27,33 +27,41 @@ Paseo writes this file itself, so the installer merges into it and does not repl
 | `second-opinion` | `openai-codex/gpt-6.2-astra` | `max` | A different family's view, or a stand-in when Claude quota is short |
 | `quick` | `anthropic/claude-haiku-5-5` | `low` | Lookups, summaries, mechanical changes |
 
-- **Paseo does not apply a profile by itself.** A profile is a named bundle an agent reads with `list_profiles`. The agent chooses one because the [global instructions](../omp/instructions/AGENTS.md) and the [`omp-paseo-workbench` skill](../omp/skills/omp-paseo-workbench/SKILL.md) tell it to.
+- **Paseo does not apply a profile by itself.** A profile is a named bundle an agent reads with `list_profiles`. When the user requests a Paseo agent or a handoff, the lead uses the profile the user names or chooses one by its `notes`. Automatic delegation does not use these profiles.
 - **Every profile uses the `omp` provider.** A Paseo profile has no fallback of its own. Through OMP, a profile's model gets the [fallback chains](routing.md#fallback-chains). With the Gemini quota used up, an agent created from `routine-review` ran on Sol and one from `review` on Opus 5.5. The agent's record still says Neon; only `runtimeInfo.model` shows the switch.
-- **The rule finds the routine reviewer by its notes.** It asks for "the profile whose notes mark it for routine review" and names no id. Delete or reword that profile's notes and routine review stops.
 - **No profile sets a mode.** An unattended agent cannot answer a permission prompt, so the skill sets a mode only when a profile names one.
 - **Editing a profile does not change agents that already exist.**
 
 ## The delegation rule
 
-Two short paragraphs in the [global instructions](../omp/instructions/AGENTS.md) say when a lead starts Paseo agents and what it must never skip, and send it to the [`omp-paseo-workbench` skill](../omp/skills/omp-paseo-workbench/SKILL.md) before it creates, prompts or archives a Paseo agent or workspace. The skill says how. In short:
+The [global instructions](../omp/instructions/AGENTS.md) default to OMP's native subagents, even in a Paseo session. They tell the lead to read the [`omp-paseo-workbench` skill](../omp/skills/omp-paseo-workbench/SKILL.md) before work with an open design, several subsystems or material risk, before delegating, before starting or archiving a Paseo agent, and before reporting a code or behavior change done.
 
-1. Lookups, questions and contained edits stay with the lead.
-2. Work with an open design, several subsystems or material risk is split into plan, build and an independent read-only review, each a separate agent from the matching profile. The lead does a stage itself when it already runs that profile's model.
-3. Any other code or behavior change, including one the lead made itself, is checked read-only by the routine-review profile before it is reported done. Documentation, comments, formatting and renames are exempt.
-4. When the next step depends on a Paseo agent, the lead ends its turn. The agent's result arrives as a new message after the turn ends.
-5. A Paseo agent is created in the lead's workspace, a sole builder included. For another directory the lead reuses the workspace that exists for it. It creates a workspace only when there is none or for concurrent writers, who get a worktree each, and creates it as a background workspace unless the user wants to watch it. It never archives a workspace; it names each one it created in its report.
+1. Lookups, questions and contained edits stay with the lead. Delegate bounded slices through OMP's native `task` tool.
+2. For staged work, the lead plans, native `task` subagents build, and a reviewer checks the diff read-only. Concurrent writers get separate isolated checkouts; the lead owns integration and the final check.
+3. Before reporting any code or behavior change done, including direct edits, the lead chooses a read-only reviewer by the writer's model family: `reviewer-claude` for GPT, `reviewer` for Claude, either for Gemini. The lead checks which model actually ran and reports same-family reviews as not independent. Documentation, comments, formatting and renames are exempt.
 
-The global instructions hold the triggers in points 2 and 3 (not the do-it-yourself exception), the wait in point 4, one writer per checkout, the worker marker, never archiving a workspace and the rule for a session without the Paseo tools; the skill holds the rest. Both tell the lead to start each brief with `WORKBENCH_WORKER`; a handoff briefing is the exception, as described below. That is only a marker. The global instructions tell an agent that receives it to do its slice and report, and not to interview the user or start agents of its own.
+**Paseo agents are on request only.** Choose a profile as above and prefix the brief with `WORKBENCH_WORKER` unless it is a handoff. Workers do only their slice and report back; they do not start agents or interview the user. Create the agent in the lead's workspace by default, and keep one writer per checkout. For another directory, reuse a matching workspace, including background workspaces. Create a workspace only when none matches or for concurrent writers; use a background workspace unless the user wants to watch. Never archive a workspace: archiving the last active workspace of a Paseo-owned worktree force-removes the worktree.
 
-Lessons that shaped the wording:
+When the next step depends on a Paseo agent, end the turn with one line saying what is pending. The result arrives as a new message after the turn ends. The default **Collapse turns** view keeps only the last reply of a finished turn, so send one completion report and give the full updated report if replying again in that turn.
 
-- **Without point 4 the lead did not wait.** With an earlier version of the rule it started a planner and then implemented the task itself.
-- **Do not put the rule in `daemon.appendSystemPrompt`.** Paseo passes that value to OMP as `--append-system-prompt`, and with that flag OMP 19.2.1 does not read the global `APPEND_SYSTEM.md`. Keep the rule in `AGENTS.md`.
-- **A Gemini lead cannot follow it.** The ACP extension drops tools whose schema uses `propertyNames`, and `create_agent` is one of them. A lead that fell back to Neon keeps working but cannot start agents.
-- **Paseo's chat can fold the report.** *From source:* in the default **Collapse turns** view, the Paseo 0.18.2 web UI folds the earlier assistant replies and tool calls of a finished turn under a summary row and keeps the last reply. In one recorded turn, the report and both follow-up replies shared a turn ID, one after an OMP Advisor note and one after a todo reminder, so the code would fold the report. The instructions therefore tell the lead to write one line when it ends a turn to wait, to write one completion report after the work, checks and reviews, and to give the full updated report if it replies again in that turn. With `reviewMode: agent-end` the OMP Advisor reviews after the final answer, so a note from it comes after the report. **Collapse tool calls** under **Settings → General** turns the turn-level fold off. *Not checked:* the screen, and a run with this paragraph in place.
-- **Subagents inside a Paseo-run session still follow `config.yml`.** A Haiku lead's default `task` subagent ran on Sol and its `reviewer` on Astra.
-- **The earlier wording filled the sidebar with workspaces.** It only said to give parallel writers their own worktree workspace, and leads created one for a single builder as well. Over four days, 26 of 157 Paseo sub-agents ran outside their lead's workspace: builders in per-task worktree workspaces, the planners and reviewers placed beside them, and agents sent to another repository. A workspace created with `background: true` ran its agent and stayed out of the default `paseo workspace ls` and `paseo agent ls`; both commands have a `--background` flag. *From source:* the sidebar hides it unless **Display preferences → Show background** is on. Archiving the last active workspace of a worktree that Paseo owns can force-remove the worktree, ignored files included, so the rule leaves archiving to the user: hidden worktree workspaces stay until you archive them. Two leads given a staged task under earlier revisions of this wording each created the builder and the reviewer in their own workspace and created no workspace. *Not checked:* the screen, the final wording on visibility and archiving, a run with concurrent writers, and a run in another directory.
-- **The steps live in a skill because every agent pays for the global instructions.** Each planner, builder and reviewer that Paseo starts reads them, and only a lead uses the steps. The three paragraphs took 3,523 characters; the two paragraphs that replace them take 1,258, and a lead that delegates also reads the skill's 4,269. *From source:* OMP 19.2.1 lists a skill in the system prompt only as a hint of at most 12 words that its `smol` model writes from the description, so the global instructions name the skill and say when to read it. One Fable lead given a small bug fix after the split read the skill before `create_agent`, copied the routine-review profile with no mode and no `workspaceId`, started the brief with `WORKBENCH_WORKER`, wrote one line and ended its turn, then archived the reviewer and wrote one report. *Not checked:* a staged run, a run that needs a workspace, and the overlaps with Paseo's own skills since the split.
+**Keep the rule in `AGENTS.md`, not `daemon.appendSystemPrompt`.** Paseo passes that value as OMP's `--append-system-prompt`, which replaces the global `APPEND_SYSTEM.md` if you have one. The harness does not install that file.
+
+### Optional: trim Paseo tools for new OMP agents
+
+In `~/.paseo/config.json`, add the tool IDs below to `agents.providers.omp.paseoTools.disabledTools` (an array of strings). Run `paseo reload`; no daemon restart is needed. This affects new agents only and is not shipped in the harness configuration. Keep any tools you want agents to use.
+
+One workstation measured first-request input tokens for a new Paseo OMP agent (Claude Haiku 5.5 at `low`, same folder). Groups were removed cumulatively; each reduction is from the previous row.
+
+| Tools removed at this step | Tool IDs | Input tokens | Reduction |
+| --- | --- | ---: | ---: |
+| None (baseline) | — | 36,434 | — |
+| Schedules and heartbeats | `create_schedule`, `inspect_schedule`, `pause_schedule`, `resume_schedule`, `update_schedule`, `delete_schedule`, `list_schedules`, `schedule_logs`, `run_schedule_once`, `create_heartbeat`, `delete_heartbeat` | 34,116 | −2,318 |
+| Workspace scripts | `list_workspace_scripts`, `start_workspace_script`, `stop_workspace_script` | 33,663 | −453 |
+| Change-request watches | `subscribe_change_request`, `unsubscribe_change_request` | 33,116 | −547 |
+| Terminals | `list_terminals`, `create_terminal`, `kill_terminal`, `capture_terminal`, `send_terminal_keys` | 32,146 | −970 |
+| Workspace archiving | `archive_workspace` | 31,988 | −158 |
+
+The total reduction in this run was 4,446 input tokens (about 12%). The measurement kept tools for agent creation, prompting, status, activity, archiving and cancellation; profiles; providers and models; workspace creation, listing and updates; and permissions. OMP's own terminal tools and `isolated` worktrees cover terminals and checkout isolation, and the lead never archives workspaces.
 
 ## Paseo's own skills
 
@@ -74,15 +82,15 @@ Do not copy the skill folders by hand. *From source:* with the default selection
 
 ### Where the skills and the delegation rule overlap
 
-The skills and the delegation rule overlap in seven places. The [`omp-paseo-workbench` skill](../omp/skills/omp-paseo-workbench/SKILL.md) settles the first six; the global instructions state the last, because a session without the Paseo tools is not sent to the skill:
+The [`omp-paseo-workbench` skill](../omp/skills/omp-paseo-workbench/SKILL.md) explains how the skills and the delegation rule fit together:
 
 | Where they overlap | What the rule says |
 | --- | --- |
 | `paseo` describes how to start an agent. The rule says when, and from which profile. | `paseo` is the reference and the rule decides. A profile the user names wins. They agree on the mechanics: copy the profile, and end the turn when the next step depends on the result. |
 | The skills ask for members "from different provider families". Every profile here has the provider `omp`. | The part of a profile's model before the first `/` is its family. |
 | The rule starts a brief with `WORKBENCH_WORKER`. An advisor or committee prompt ends with a no-edits line. | Use both. |
-| The rule archives every agent the lead created. | Archive advisors and committee members after reporting their result, unless the user asks to keep one. Never archive a handoff receiver or its workspace. |
-| A hard planning problem fits the plan stage and a committee alike. | The plan stage is one agent. A committee stands in for it only when the user asks for one or after two failed attempts at the same problem. |
+| Advisor and committee agents need cleanup. | Archive them after reporting their result, unless the user asks to keep one. Never archive a handoff receiver or its workspace. |
+| A hard planning problem might suit a committee. | The lead plans staged work itself by default; run a Paseo committee or advisor only when the user asks. |
 | A handoff receiver has to lead. `WORKBENCH_WORKER` forbids starting agents and asking the user. | A handoff briefing carries no marker. The old lead stops working on the task, leaves its checkout to the receiver, and does not wait for, verify or archive the receiver or its workspace. |
 | The `paseo` skill also documents the CLI, which works without the Paseo tools. | Without the tools, start Paseo agents through the CLI only when the user asks. |
 
@@ -93,7 +101,7 @@ Each case below was one run, read from the agents' session files, while these ru
 - **Advisor.** Asked for "a second opinion from another model", the lead read the skill and the profiles, started one `[Advisor]` agent from `second-opinion` (Astra, `max`) with the marker and the no-edits line, ended its turn, then combined the advisor's verdict with its own and archived the agent.
 - **Committee.** `/skill:paseo-committee <problem>` started two `[Committee]` agents with the same prompt, one from `plan` (Opus 5.5, `max`) and one from `second-opinion` (Astra, `max`). The lead ended its turn after starting them and again after the first answer. Both members named the same cause and the same fix, so the lead ran no round between them, archived both and reported one plan. No file was changed.
 - **Handoff.** Asked to hand a task to the build profile, the lead started one `[Handoff]` agent from `build` with a briefing and no marker, turned its finish notification off, and did not wait for it or archive it. The receiver did the task.
-- **Reading the rule back.** Asked without tools how it would act, the lead chose one plan agent for a large new feature, a committee after two failed fixes, and native subagents instead of Paseo agents in a session without the Paseo tools. This shows how the lead reads the paragraph, not what it does.
+- **Reading the old rule back.** Asked without tools how it would act, the lead described the previous defaults for planning and committee use. This was not a live run or a check of the current native-first rule.
 
 ### Costs and limits of the skills
 

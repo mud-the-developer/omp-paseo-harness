@@ -12,8 +12,10 @@ modelRoles:
   # Subagents: implementation, then cheap scouting.
   task: "openai-codex/gpt-6.2-sol, anthropic/claude-opus-5-5, antigravity-acp-provider/gemini-4-neon"
   smol: "openai-codex/gpt-6.2-sol, anthropic/claude-haiku-5-5, antigravity-acp-provider/gemini-4-hydrogen"
-  # The reviewer subagent starts in a different family than the lead.
+  # Reviewers: pick the one whose family differs from the model that wrote the change.
+  # `reviewer` starts on GPT; `reviewer-claude` (omp/agents/) starts on Claude.
   review: "openai-codex/gpt-6.2-astra:high, antigravity-acp-provider/gemini-4-neon:high, anthropic/claude-fable-5-2:max"
+  review_claude: "anthropic/claude-opus-5-5:high, antigravity-acp-provider/gemini-4-neon:high"
   prewalk: "openai-codex/gpt-6.2-sol:high, anthropic/claude-sonnet-5-5:high"
   commit: "@smol"
   judge: anthropic/claude-haiku-5-5

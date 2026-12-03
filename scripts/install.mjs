@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Installs the harness into a home directory. Prints a plan and writes nothing
 // unless --apply is given. Every file it changes is backed up first.
-import { chmod, copyFile, lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { chmod, copyFile, lstat, mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,11 +16,12 @@ const PARTS = ["omp", "paseo"];
 const FILES = [
   { part: "omp", source: "omp/config.yml", target: ".omp/agent/config.yml", how: "merge" },
   { part: "omp", source: "omp/extensions/model-harness.ts", target: ".omp/agent/extensions/model-harness.ts", how: "replace" },
+  { part: "omp", source: "omp/agents/reviewer-claude.md", target: ".omp/agent/agents/reviewer-claude.md", how: "replace" },
   { part: "omp", source: "omp/model-harness.json", target: ".agents/model-harness.json", how: "replace" },
   { part: "omp", source: "omp/skills/omp-paseo-workbench/SKILL.md", target: ".agents/skills/omp-paseo-workbench/SKILL.md", folder: ".agents/skills/omp-paseo-workbench", how: "replace" },
   { part: "omp", source: "omp/skills/omp-paseo-workbench/references/native.md", target: ".agents/skills/omp-paseo-workbench/references/native.md", folder: ".agents/skills/omp-paseo-workbench", how: "replace" },
   { part: "omp", source: "omp/instructions/AGENTS.md", target: ".omp/agent/AGENTS.md", how: "block" },
-  { part: "omp", source: "omp/instructions/APPEND_SYSTEM.md", target: ".omp/agent/APPEND_SYSTEM.md", how: "block" },
+  { part: "omp", target: ".omp/agent/APPEND_SYSTEM.md", how: "remove" },
   // Paseo writes this file itself, so it must exist before anything is merged into it.
   { part: "paseo", source: "paseo/config.json", target: ".paseo/config.json", how: "merge", needsTarget: true },
 ];
@@ -97,6 +98,23 @@ export function merge(existing, managed) {
   return managed;
 }
 
+function blockBounds(existing) {
+  const lines = existing.split("\n");
+  const linesOf = marker => lines.flatMap((line, index) => (line.replace(/\r$/, "") === marker ? [index] : []));
+  const mentions = marker => existing.split(marker).length - 1;
+  const beginCount = mentions(BEGIN);
+  const endCount = mentions(END);
+  if (beginCount === 0 && endCount === 0) return undefined;
+  const [begins, ends] = [linesOf(BEGIN), linesOf(END)];
+  if (begins.length !== 1 || ends.length !== 1 || ends[0] < begins[0] || beginCount !== 1 || endCount !== 1) {
+    throw new Error("expected one BEGIN and one END omp-paseo-harness marker, each on a line of its own; fix or remove them first");
+  }
+  return {
+    before: lines.slice(0, begins[0]).map(line => `${line}\n`).join(""),
+    after: lines.slice(ends[0] + 1).join("\n"),
+  };
+}
+
 /**
  * Puts `body` between the markers, replacing an earlier block or appending a
  * new one. A marker counts only when it is a line of its own. Any other mention
@@ -107,19 +125,24 @@ export function merge(existing, managed) {
 export function withBlock(existing, body) {
   const block = `${BEGIN}\n${body.trim()}\n${END}\n`;
   if (existing === undefined || existing === "") return block;
-  const lines = existing.split("\n");
-  const linesOf = marker => lines.flatMap((line, index) => (line.replace(/\r$/, "") === marker ? [index] : []));
-  const mentions = marker => existing.split(marker).length - 1;
-  const [begins, ends] = [linesOf(BEGIN), linesOf(END)];
-  if (mentions(BEGIN) === 0 && mentions(END) === 0) {
+  const bounds = blockBounds(existing);
+  if (!bounds) {
     const gap = existing.endsWith("\n\n") ? "" : existing.endsWith("\n") ? "\n" : "\n\n";
     return existing + gap + block;
   }
-  if (begins.length !== 1 || ends.length !== 1 || ends[0] < begins[0] || mentions(BEGIN) !== 1 || mentions(END) !== 1) {
-    throw new Error("expected one BEGIN and one END omp-paseo-harness marker, each on a line of its own; fix or remove them first");
-  }
-  const before = lines.slice(0, begins[0]).map(line => `${line}\n`).join("");
-  return before + block + lines.slice(ends[0] + 1).join("\n");
+  return bounds.before + block + bounds.after;
+}
+
+function withoutBlock(existing) {
+  const bounds = blockBounds(existing);
+  if (!bounds) return existing;
+  const { before, after } = bounds;
+  // Legacy appends did not record how many LFs they added. At EOF, remove one
+  // separator LF but keep the preceding line terminator and longer LF runs.
+  const prefix = !after && before.endsWith("\n\n") && !before.endsWith("\n\n\n")
+    ? before.slice(0, -1)
+    : before;
+  return (prefix + after) || undefined;
 }
 
 function parse(text, file) {
@@ -182,11 +205,34 @@ async function checkOwnedFolders(home, folder, target) {
   }
 }
 
+// Follows links; anything but a regular file (a FIFO could block a read) counts as unmarked.
+async function mentionsMarker(path) {
+  try {
+    if (!(await stat(path)).isFile()) return false;
+    const bytes = await readFile(path);
+    return bytes.includes(BEGIN) || bytes.includes(END);
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "ELOOP"].includes(error.code)) return false;
+    throw error;
+  }
+}
+
 async function planFile(file, home) {
   const target = join(home, ...file.target.split("/"));
   if (file.folder) await checkOwnedFolders(home, file.folder, file.target);
-  const source = await readFile(join(repo, ...file.source.split("/")), "utf8");
+  if (file.how === "remove") {
+    // The harness no longer owns this file: leave a link, a shared file or any
+    // file without a marker alone, and apply the write guards only when a block
+    // would have to be removed.
+    if (!(await mentionsMarker(target))) return { ...file, action: "same", path: target };
+    // Decide on the guarded read: the file may have changed since the probe.
+    const existing = await readExisting(target);
+    const content = existing ? withoutBlock(existing.text) : undefined;
+    if (!existing || content === existing.text) return { ...file, action: "same", path: target };
+    return { ...file, action: "remove", path: target, content, existed: true, mode: existing.mode };
+  }
   const existing = await readExisting(target);
+  const source = await readFile(join(repo, ...file.source.split("/")), "utf8");
   if (!existing && file.needsTarget) return { ...file, action: "skip" };
   let content;
   let unchanged;
@@ -272,7 +318,8 @@ async function main() {
   const written = [];
   for (const file of writes) {
     try {
-      await writeAtomically(file.path, file.content, file.mode);
+      if (file.content === undefined) await rm(file.path);
+      else await writeAtomically(file.path, file.content, file.mode);
     } catch (error) {
       console.error(`error: could not write ${file.target}: ${error.message}`);
       console.error(written.length > 0 ? `Already written: ${written.join(", ")}` : "Nothing was written.");
