@@ -1,0 +1,80 @@
+{
+  "daemon": {
+    "mcp": {
+      "injectIntoAgents": true
+    },
+    "agentProfiles": [
+      {
+        "id": "plan",
+        "name": "Plan · Opus",
+        "provider": "omp",
+        "model": "anthropic/claude-opus-5-5",
+        "thinkingOptionId": "max",
+        "notes": "Use for planning, architecture, root-cause investigation, and for leading other agents."
+      },
+      {
+        "id": "build",
+        "name": "Build · Astra",
+        "provider": "omp",
+        "model": "openai-codex/gpt-6.2-astra",
+        "thinkingOptionId": "high",
+        "notes": "Use for implementation and bounded edits from a clear brief."
+      },
+      {
+        "id": "review",
+        "name": "Review · Neon",
+        "provider": "omp",
+        "model": "antigravity-acp-provider/gemini-4-neon",
+        "thinkingOptionId": "xhigh",
+        "notes": "Use for the review stage of staged work (open design, several subsystems or material risk): an independent, read-only review of a diff or plan from a different model family."
+      },
+      {
+        "id": "routine-review",
+        "name": "Routine review · Neon",
+        "provider": "omp",
+        "model": "antigravity-acp-provider/gemini-4-neon",
+        "thinkingOptionId": "high",
+        "notes": "Use for routine review: a quick, independent, read-only check of any code or behavior change before it is reported done."
+      },
+      {
+        "id": "second-opinion",
+        "name": "Second opinion · Astra",
+        "provider": "omp",
+        "model": "openai-codex/gpt-6.2-astra",
+        "thinkingOptionId": "max",
+        "notes": "Use for a second opinion on hard problems from a different model family than the Claude lead, or to take over when Claude quota is limited."
+      },
+      {
+        "id": "quick",
+        "name": "Quick · Haiku",
+        "provider": "omp",
+        "model": "anthropic/claude-haiku-5-5",
+        "thinkingOptionId": "low",
+        "notes": "Use for small lookups, summaries, and mechanical changes."
+      }
+    ]
+  },
+  "pluginsEnabled": true,
+  "agents": {
+    "providers": {
+      "omp": {
+        "enabled": true,
+        "additionalModels": [
+          {
+            "id": "anthropic/claude-fable-5-2",
+            "label": "Claude Fable 5.2",
+            "isDefault": true,
+            "thinkingOptions": [
+              { "id": "auto", "label": "Auto" },
+              { "id": "low", "label": "Low" },
+              { "id": "medium", "label": "Medium", "isDefault": true },
+              { "id": "high", "label": "High" },
+              { "id": "xhigh", "label": "XHigh" },
+              { "id": "max", "label": "Max" }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "omp-paseo-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-subscription model routing for OMP and Paseo: roles, fallback chains, an advisor, per-model rules and agent profiles.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  }
+}

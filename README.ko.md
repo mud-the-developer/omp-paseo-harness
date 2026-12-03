@@ -1,0 +1,192 @@
+# omp-paseo-harness
+
+[![test](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml/badge.svg)](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**리드는 Claude, 실행은 GPT, 리뷰는 Gemini가 맡고, 어느 모델이든 막히면 나머지 두 구독으로 넘어간다.**
+
+워크스테이션 한 대에서 코딩 구독 세 개(Claude, ChatGPT Codex, Google Antigravity)를 [OMP](https://omp.sh)와 [Paseo](https://github.com/getpaseo/paseo)로 함께 쓰는 설정이다. 설정 파일, 기존 설정에 병합하는 설치기, 파일들이 서로 어긋나지 않는지 확인하는 테스트가 들어 있다.
+
+[English](README.md) · 세부 문서(`docs/`)는 영어로만 있다.
+
+```mermaid
+flowchart LR
+    you([You]) --> lead
+
+    subgraph session["Every OMP main session"]
+        lead["Lead<br/>Claude Fable 5.2"]
+        sub["Subagents<br/>GPT-6.2 Sol and Astra"]
+        advisor["Advisor<br/>GPT-6.2 Astra"]
+        lead -->|delegates| sub
+        advisor -.->|reviews the final answer| lead
+    end
+
+    subgraph profiles["Paseo profiles"]
+        plan["plan<br/>Claude Opus 5.5"]
+        build["build<br/>GPT-6.2 Astra"]
+        review["review, routine-review<br/>Gemini 4 Neon"]
+    end
+
+    lead -->|"staged or risky work"| plan
+    lead --> build
+    lead -->|"before reporting a change done"| review
+```
+
+그림의 모든 모델에는 나머지 두 구독으로 넘어가는 fallback 체인이 있고, 모델 계열마다 한 줄에서 네 줄짜리 프롬프트 규칙이 붙는다.
+
+## 들어 있는 것
+
+| 구성 | 하는 일 | 파일 |
+| --- | --- | --- |
+| 역할 | 리드는 Claude Fable 5.2로 돈다. 서브에이전트는 GPT-6.2 Sol, `reviewer` 서브에이전트는 Astra로 돈다. | [`omp/config.yml`](omp/config.yml) |
+| Fallback 체인 | 모델이 실패하거나 쿼터가 얼마 남지 않으면 세션이 멈추지 않고 다른 모델로, 이어서 다른 구독으로 넘어간다. | [`omp/config.yml`](omp/config.yml) |
+| Advisor | 다른 계열의 모델이 메인 세션의 최종 답을 읽고, 문제를 찾으면 리드를 다시 깨운다. | [`omp/config.yml`](omp/config.yml) |
+| 모델 하네스 | OMP 확장이 모델 계열에 맞는 짧은 규칙을 시스템 프롬프트 끝에 붙인다. | [`omp/model-harness.json`](omp/model-harness.json) |
+| 지침 | 승인 경계, 그리고 리드가 언제 Paseo 프로필에 일을 넘길지 정한 문단. | [`omp/instructions/`](omp/instructions/) |
+| Paseo 프로필 | 에이전트 프로필 여섯 개: `plan`, `build`, `review`, `routine-review`, `second-opinion`, `quick`. | [`paseo/config.json`](paseo/config.json) |
+| 사용량 플러그인 | Paseo 사용량 목록에 Codex 로그인을 하나씩, Antigravity 쿼터를 한 줄로 보인다. | [`paseo/plugins/omp-usage/`](paseo/plugins/omp-usage/) |
+
+## 설치하면 달라지는 것
+
+`--apply` 전에 읽는다. 파일만 생기는 것이 아니라 에이전트의 동작이 바뀐다.
+
+- **Claude Fable 5.2가 기본 모델이 된다.** `modelRoles.default`가 바뀌므로, 다른 모델을 고르지 않으면 새 OMP 세션은 여기서 시작한다.
+- **OMP 메인 세션마다 Advisor가 붙는다.** Paseo가 띄운 OMP 에이전트도 마찬가지다. 최종 답마다 모델 호출이 한 번 더 생긴다.
+- **에이전트에 승인 정책이 생긴다.** 지침 블록은 요청 범위 안의 커밋, 로컬 설치, 설정 수정을 묻지 않고 진행하게 하고, 위임도 묻지 않고 하게 한다. 파괴적인 작업, 자격 증명 노출, 구독 밖에서 생기는 API·연산 비용, 외부 게시는 사용자의 승인을 받게 한다. [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md)를 읽고, 자기 규칙과 다르면 먼저 고친다.
+- **Paseo에서는 OMP 리드가 다른 에이전트를 스스로 띄운다.** Paseo 도구가 주입된 뒤부터다. 코드 변경을 완료로 보고하기 전에 리뷰어를, 큰 작업에는 계획·구현·리뷰 에이전트를 띄운다.
+- **확장 컨텍스트가 켜진다.** OMP는 `extendedContext`를 "Use larger context windows where supported; may incur premium pricing"이라고 설명한다. 토큰 단위로 과금되는 경로를 쓰면 `omp/config.yml`에서 이 키를 지운다.
+
+## 설치
+
+[Bun](https://bun.sh)(1.4.4를 썼고, 설치기에 `Bun.YAML`이 필요하다)과 OMP, 그리고 가진 구독마다 OMP 로그인이 필요하다. Paseo는 선택이다.
+
+```sh
+git clone https://github.com/mud-the-developer/omp-paseo-harness
+cd omp-paseo-harness
+
+bun scripts/install.mjs            # 계획만 출력하고 아무것도 쓰지 않는다
+bun scripts/install.mjs --apply    # 기존 파일을 백업한 뒤 쓴다
+```
+
+그다음 OMP를 다시 시작한다. OMP는 설정을 바꿀 때 `config.yml`을 직접 다시 쓰고 설치기는 OMP의 잠금을 잡지 않으므로, 세션이 `/model`이나 `/login` 중일 때는 `--apply`를 실행하지 않는다. Paseo를 쓰면 이어서 실행한다.
+
+```sh
+paseo reload
+paseo plugin install "$PWD/paseo/plugins/omp-usage"
+```
+
+`--only omp`나 `--only paseo`는 한쪽만 설치한다. `--home <폴더>`는 다른 폴더에 설치하므로, 지금 설정을 건드리지 않고 시험해 볼 수 있다. Paseo는 플러그인을 이 checkout에서 읽으므로 받은 폴더를 옮기지 않는다. Paseo 플러그인은 샌드박스 없이 데몬 안에서 돈다. 이 플러그인은 300줄이 안 되니 먼저 읽어 본다.
+
+### 설치기가 바꾸는 것
+
+| 대상 | 방식 |
+| --- | --- |
+| `~/.omp/agent/config.yml` | 키 단위로 병합한다. 이 저장소에 없는 키는 그대로 둔다. 목록은 통째로 바꾼다. 파일이 바뀌면 다시 쓰므로 주석이 사라진다. |
+| `~/.omp/agent/extensions/model-harness.ts` | 교체한다. |
+| `~/.agents/model-harness.json` | 교체한다. |
+| `~/.omp/agent/AGENTS.md`, `APPEND_SYSTEM.md` | `<!-- BEGIN omp-paseo-harness -->`와 `<!-- END … -->` 사이의 블록을 더하고, 다음 실행부터는 그 블록만 바꾼다. 블록 밖은 한 바이트도 바꾸지 않는다. 두 표시 줄은 예약되어 있어서, 다른 곳에 표시가 나오는 파일은 거부한다. |
+| `~/.paseo/config.json` | 같은 방식으로 병합한다. 프로필과 모델은 `id`로 맞춘다. 관리하는 `id`의 항목은 통째로 바꾸므로 거기에 더해 둔 필드는 사라진다. 나머지 항목은 그대로 두고, 다른 모델의 `isDefault`는 지운다. 파일이 없으면 건너뛴다. |
+
+이미 있던 파일은 먼저 `~/.omp/config-backups/omp-paseo-harness-<시각>/`에 복사한다. 설치기는 OMP, Paseo, 플러그인을 설치하지 않고 어디에도 로그인하지 않는다. 데몬 비밀번호 해시가 들어 있는 `~/.paseo/config.json`은 읽고 다시 쓴다. 값은 그대로 옮기고, 파일과 백업은 원래 파일의 권한 비트를 유지한다. 다른 자격 증명 저장소는 읽지 않는다. 대상이 심볼릭 링크이거나, 하드 링크가 더 있거나, 올바른 UTF-8이 아니면 아무것도 쓰지 않고 멈춘다. 지우는 기능은 없다. 되돌리려면 있던 파일은 백업에서 복원하고, 설치기가 새로 만든 파일은 지운다.
+
+## 경로 한눈에 보기
+
+**OMP 역할**
+
+| 역할 | 모델 | 쓰는 곳 |
+| --- | --- | --- |
+| `default` | Claude Fable 5.2 `medium` | 새 세션의 리드 |
+| `slow`, `plan` | Claude Fable 5.2 `max` | 어려운 문제와 계획 모드 |
+| `task` | GPT-6.2 Sol, 다음 Opus 5.5, 다음 Gemini 4 Neon | 구현 서브에이전트 |
+| `smol` | GPT-6.2 Sol, 다음 Haiku 5.5, 다음 Gemini 4 Hydrogen | `scout`·`sonic` 서브에이전트, 커밋 메시지 |
+| `review` | GPT-6.2 Astra `high`, 다음 Neon `high`, 다음 Fable `max` | `reviewer` 서브에이전트 |
+| `advisor` | GPT-6.2 Astra `high`, 다음 Opus 5.5 `high` | 메인 세션마다 붙는 Advisor |
+
+**Paseo 프로필**
+
+| 프로필 | 모델 | 리드가 고르는 경우 |
+| --- | --- | --- |
+| `plan` | Claude Opus 5.5 `max` | 계획, 설계, 근본 원인 찾기 |
+| `build` | GPT-6.2 Astra `high` | 지시가 분명한 구현 |
+| `review` | Gemini 4 Neon `xhigh` | 단계로 나눈 작업의 리뷰 단계 |
+| `routine-review` | Gemini 4 Neon `high` | 코드 변경을 완료로 보고하기 전의 빠른 읽기 전용 확인 |
+| `second-opinion` | GPT-6.2 Astra `max` | 어려운 문제에 대한 다른 계열의 의견 |
+| `quick` | Claude Haiku 5.5 `low` | 조회, 요약, 기계적인 수정 |
+
+**Fallback**
+
+| 세션이 시작한 모델 | 넘어가는 순서 |
+| --- | --- |
+| Fable 5.2 | Opus 5.5 → Astra → Neon |
+| Astra | Opus 5.5 → Neon |
+| Opus 5.5 | Astra → Neon |
+| Haiku 5.5 | Sol → Hydrogen |
+| `xhigh`나 `max`의 Neon | Opus 5.5 → Astra |
+| `high` 이하의 Neon | Sol → Sonnet 5.5 |
+
+OMP는 요청을 보내기 전에 쿼터 보고를 읽고 10% 이하로 남으면 넘어간다. 그래서 세션은 쿼터가 바닥나기 전에 옮겨 간다. 이유와 예외는 [docs/routing.md](docs/routing.md)에 있다.
+
+## 모델마다 붙는 규칙
+
+하네스는 일부러 얇게 둔다. 승인 경계와 위임 규칙은 전역 지침에 있고, 하네스는 한 모델 계열에만 있는 버릇을 다룬다. 규칙은 영어 그대로 모델에 전달된다.
+
+**GPT-6.2 Sol, Astra**
+
+> Verify the requested outcome; name blockers.
+
+**Claude Fable, Opus, Sonnet, Haiku**
+
+> Finish the work you owe before ending the turn: work through ordinary obstacles (errors, timeouts, empty results). End early only for a real blocker, an approval or decision that belongs to the user, or a result that can arrive only after the turn ends.
+>
+> Deliver the requested scope and report only the checks you ran.
+
+**Gemini 4**
+
+> Batch independent read, search, and edit tool calls in the same turn instead of issuing one tool call per turn.
+>
+> For read-only exploration, call tools with available parameters rather than pausing to ask about optional details.
+>
+> When an observation disproves your current hypothesis, pivot immediately to the next concrete hypothesis; on non-transient errors change strategy instead of repeating the same call.
+>
+> Do not stop after summarizing findings when the request asks for edits or verification: carry changes and targeted checks through to completion.
+
+각 줄의 출처와 계열을 더하는 방법은 [docs/model-harness.md](docs/model-harness.md)에 있다.
+
+## 구독 세 개가 다 없을 때
+
+역할은 후보를 순서대로 적고, OMP는 로그인이 없는 공급자의 후보를 건너뛴다. 그래서 대부분은 고치지 않아도 돌아간다. 예외는 다음과 같다.
+
+- **Claude 로그인이 없을 때.** `default`, `slow`, `plan`, `judge`는 Claude 모델만 적혀 있다. 세션을 열기 전에 다른 모델로 바꾼다.
+- **Gemini 경로가 없을 때.** Paseo 프로필 `review`와 `routine-review`는 Gemini 4 Neon을 가리킨다. 다른 계열로 바꾼다. `review`는 Opus 5.5, `routine-review`는 Astra로 둔다.
+- **구독은 끝났는데 로그인이 남아 있을 때.** OMP는 그 공급자를 쓸 수 있다고 본다. `disabledProviders`에 추가한다.
+
+Gemini 경로에는 제3자 OMP 확장과 별도 로그인이 필요하다. 이 저장소는 그것을 설치하지 않는다. 필요할 때 직접 하거나 에이전트에 맡길 수 있도록 [docs/gemini-acp.md](docs/gemini-acp.md)에 절차를 적어 두었다. 나머지 경우는 [docs/routing.md](docs/routing.md#adapting-to-your-subscriptions)에 있다.
+
+## 확인한 것과 확인하지 않은 것
+
+Linux 워크스테이션 한 대에서 OMP 19.2.1, Paseo 0.18.2, Bun 1.4.4로 확인했다.
+
+- Gemini 쿼터가 바닥난 상태에서 `routine-review` 프로필로 만든 에이전트는 Sol로, `review` 프로필로 만든 에이전트는 Opus 5.5로 일했다.
+- 429를 돌려주는 가짜 공급자로 실패하는 모델 셋을 차례로 지나 넷째 모델이 답했다.
+- 버그 둘 중 하나만 고치고 테스트를 건너뛴 에이전트에 Advisor가 `blocker`를 냈다. 에이전트는 다시 깨어 나머지를 고치고 테스트를 돌렸다. 이때 Advisor는 Fable 5.2였다. 여기서 배포하는 Advisor인 Astra는 같은 과제에서 9초 만에 `blocker`를 냈다.
+- README에 한 문장을 더하는 일은 리드가 직접 했다. 자료가 깨지는 버그를 맡기자 리드는 프로필을 읽고 `plan` 에이전트를 만든 뒤 턴을 끝냈고, 계획을 받아 구현한 다음 리뷰 에이전트를 만들고 둘을 보관했다. 당시 리드는 Astra였다. Fable 리드로는 리뷰 프로필 두 개만 써 봤다.
+
+확인하지 않았다.
+
+- 하네스 규칙이 모델의 행동을 바꾸는지. 테스트는 맞는 블록이 주입되는지만 본다.
+- Claude나 Codex 쿼터가 실제로 바닥난 상태. 바닥난 것은 Gemini뿐이었다.
+- Gemini 4 Hydrogen의 응답. Gemini 쿼터가 바닥난 뒤에 넣었다.
+- 쓰고 있는 HOME에 설치기를 적용하는 것. 테스트는 임시 폴더에 적용한다. 원래 워크스테이션에서는 dry run만 했다. 설정 값, 규칙, 확장, Paseo 설정은 이미 들어 있다고 나왔고, 지침 블록 두 개는 더해질 것으로 나왔다.
+- Windows와 macOS.
+
+모델 이름은 2026년 12월 기준이다. 바뀌면 세 파일을 함께 고치고 `bun test`를 돌린다. 역할, 체인, 프로필, 하네스 규칙이 서로 맞지 않으면 테스트가 실패한다.
+
+## 에이전트용 안내
+
+[AGENTS.md](AGENTS.md)는 코딩 에이전트가 이 저장소를 사용자에게 설치하고, 가진 구독에 맞게 고치고, 선택 항목을 설정하는 방법을 적은 문서다.
+
+## 출처와 라이선스
+
+MIT이며 [LICENSE](LICENSE)에 있다. [`paseo/plugins/omp-usage/icons/`](paseo/plugins/omp-usage/icons/)의 아이콘 두 개는 Apache-2.0인 Paseo 0.18.2에서 복사했고, [라이선스 사본](paseo/plugins/omp-usage/icons/LICENSE.paseo.txt)을 함께 둔다. 두 도형은 OpenAI와 Google의 상표이며 사용량 줄을 구분하는 데만 쓴다.
+
+이 저장소는 OMP, Paseo, Anthropic, OpenAI, Google과 관계가 없다.

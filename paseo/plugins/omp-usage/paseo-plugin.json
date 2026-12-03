@@ -1,0 +1,8 @@
+{
+  "id": "omp-usage",
+  "name": "OMP usage",
+  "description": "Shows every Codex login and the Antigravity quota that `omp usage` reports.",
+  "requirements": {
+    "paseo": ">=0.18.2"
+  }
+}

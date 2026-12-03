@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "codex-6.2",
+      "match": {
+        "providers": [
+          "openai-codex",
+          "openai",
+          "azure",
+          "github-copilot"
+        ],
+        "models": [
+          "gpt-6.2-sol",
+          "gpt-6.2-astra"
+        ]
+      },
+      "sources": [
+        "https://github.com/code-yeongyu/senpi/pull/7110",
+        "https://www.coderabbit.ai/blog/gpt-6-2-sol-and-astra-review#heading-code-generation-our-hands-on-experience"
+      ],
+      "heading": "GPT-6.2",
+      "rules": [
+        "Verify the requested outcome; name blockers."
+      ]
+    },
+    {
+      "id": "claude",
+      "match": {
+        "providers": [
+          "antigravity-acp-provider",
+          "anthropic",
+          "github-copilot"
+        ],
+        "models": [
+          "claude-fable-*",
+          "claude-opus-*",
+          "claude-sonnet-*",
+          "claude-haiku-*"
+        ]
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#finish-the-whole-task",
+        "Anthropic Prompting Claude Opus 5 / 5.5"
+      ],
+      "heading": "Model Harness (Claude)",
+      "rules": [
+        "Finish the work you owe before ending the turn: work through ordinary obstacles (errors, timeouts, empty results). End early only for a real blocker, an approval or decision that belongs to the user, or a result that can arrive only after the turn ends.",
+        "Deliver the requested scope and report only the checks you ran."
+      ]
+    },
+    {
+      "id": "gemini",
+      "match": {
+        "providers": [
+          "antigravity-acp-provider",
+          "google",
+          "google-vertex"
+        ],
+        "models": [
+          "gemini-4-*",
+          "gemini-3*"
+        ]
+      },
+      "sources": [
+        "Google Gemini Prompting Strategies (Agentic Workflows)",
+        "local session telemetry"
+      ],
+      "heading": "Model Harness (Gemini)",
+      "rules": [
+        "Batch independent read, search, and edit tool calls in the same turn instead of issuing one tool call per turn.",
+        "For read-only exploration, call tools with available parameters rather than pausing to ask about optional details.",
+        "When an observation disproves your current hypothesis, pivot immediately to the next concrete hypothesis; on non-transient errors change strategy instead of repeating the same call.",
+        "Do not stop after summarizing findings when the request asks for edits or verification: carry changes and targeted checks through to completion."
+      ]
+    }
+  ]
+}

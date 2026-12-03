@@ -1,0 +1,12 @@
+node_modules/
+*.log
+*.tmp
+.DS_Store
+
+# Never configuration: logins, machine state and backups stay on the machine.
+.env
+.env.*
+auth*.json
+*.db
+*.db-*
+config-backups/

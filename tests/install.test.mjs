@@ -1,0 +1,252 @@
+import { afterAll, expect, test } from "bun:test";
+import { chmod, link, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { merge, withBlock } from "../scripts/install.mjs";
+
+const repo = resolve(import.meta.dir, "..");
+const BEGIN = "<!-- BEGIN omp-paseo-harness -->";
+const END = "<!-- END omp-paseo-harness -->";
+
+const homes = [];
+async function newHome() {
+  const home = await mkdtemp(join(tmpdir(), "omp-paseo-harness-"));
+  homes.push(home);
+  return home;
+}
+afterAll(() => Promise.all(homes.map(home => rm(home, { recursive: true, force: true }))));
+
+async function install(home, ...args) {
+  const child = Bun.spawn([process.execPath, join(repo, "scripts", "install.mjs"), "--home", home, ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { stdout, stderr, code };
+}
+
+async function put(home, relative, content, mode) {
+  const path = join(home, relative);
+  await mkdir(join(path, ".."), { recursive: true });
+  await writeFile(path, typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`);
+  if (mode !== undefined) await chmod(path, mode);
+  return path;
+}
+
+const yaml = async path => Bun.YAML.parse(await readFile(path, "utf8"));
+const json = async path => JSON.parse(await readFile(path, "utf8"));
+
+test("a dry run writes nothing", async () => {
+  const home = await newHome();
+  const { stdout, code } = await install(home);
+  expect(code).toBe(0);
+  expect(stdout).toContain("DRY-RUN");
+  expect(stdout).toMatch(/create\s+\.omp\/agent\/config\.yml/);
+  expect(await readdir(home)).toEqual([]);
+});
+
+test("an empty home gets the OMP files, and Paseo is skipped until its config exists", async () => {
+  const home = await newHome();
+  const first = await install(home, "--apply");
+  expect(first.code).toBe(0);
+  expect(first.stdout).toMatch(/skip\s+\.paseo\/config\.json/);
+
+  // A new config file is the source as written, so its comments survive.
+  expect(await readFile(join(home, ".omp/agent/config.yml"), "utf8")).toBe(
+    await readFile(join(repo, "omp/config.yml"), "utf8"),
+  );
+  expect(await readFile(join(home, ".agents/model-harness.json"), "utf8")).toBe(
+    await readFile(join(repo, "omp/model-harness.json"), "utf8"),
+  );
+  expect(await readFile(join(home, ".omp/agent/extensions/model-harness.ts"), "utf8")).toBe(
+    await readFile(join(repo, "omp/extensions/model-harness.ts"), "utf8"),
+  );
+  expect(await readFile(join(home, ".omp/agent/AGENTS.md"), "utf8")).toStartWith(BEGIN);
+  expect(await readdir(home)).not.toContain(".paseo");
+
+  const second = await install(home, "--apply");
+  expect(second.stdout).toContain("Nothing to change.");
+});
+
+test("an existing setup keeps everything the harness does not manage", async () => {
+  const home = await newHome();
+  const localConfig = [
+    "theme: dark",
+    "modelRoles:",
+    "  default: local/model",
+    "  mine: local/other",
+    "retry:",
+    "  fallbackChains:",
+    "    local/model:",
+    "      - local/other",
+    "",
+  ].join("\n");
+  const configPath = await put(home, ".omp/agent/config.yml", localConfig);
+  const agentsPath = await put(home, ".omp/agent/AGENTS.md", "# Mine\n\nKeep this.\n");
+  const localPaseo = {
+    version: 1,
+    daemon: {
+      auth: { password: "kept-hash" },
+      agentProfiles: [
+        { id: "plan", name: "Old plan", provider: "claude", model: "old", modeId: "write" },
+        { id: "mine", name: "Mine", provider: "omp", model: "local/model" },
+      ],
+    },
+    agents: {
+      providers: {
+        claude: { enabled: true },
+        omp: { additionalModels: [{ id: "local/model", label: "Local", isDefault: true }] },
+      },
+    },
+  };
+  const paseoPath = await put(home, ".paseo/config.json", localPaseo, 0o600);
+
+  const { stdout, code } = await install(home, "--apply");
+  expect(code).toBe(0);
+
+  const config = await yaml(configPath);
+  const managed = await yaml(join(repo, "omp/config.yml"));
+  expect(config.theme).toBe("dark");
+  expect(config.modelRoles.mine).toBe("local/other");
+  expect(config.modelRoles.default).toBe(managed.modelRoles.default);
+  expect(config.retry.fallbackChains["local/model"]).toEqual(["local/other"]);
+  expect(config.retry.fallbackChains["antigravity-acp-provider/gemini-4-neon:xhigh"]).toEqual(
+    managed.retry.fallbackChains["antigravity-acp-provider/gemini-4-neon:xhigh"],
+  );
+
+  const agents = await readFile(agentsPath, "utf8");
+  expect(agents).toStartWith(`# Mine\n\nKeep this.\n\n${BEGIN}\n`);
+
+  const paseo = await json(paseoPath);
+  const shipped = await json(join(repo, "paseo/config.json"));
+  expect(paseo.version).toBe(1);
+  expect(paseo.daemon.auth).toEqual({ password: "kept-hash" });
+  expect(paseo.daemon.agentProfiles.map(profile => profile.id)).toEqual([
+    "plan",
+    "mine",
+    ...shipped.daemon.agentProfiles.map(profile => profile.id).filter(id => id !== "plan"),
+  ]);
+  // A profile with a managed id is replaced whole, so the old mode does not linger.
+  expect(paseo.daemon.agentProfiles[0]).toEqual(shipped.daemon.agentProfiles[0]);
+  expect(paseo.daemon.agentProfiles[1]).toEqual(localPaseo.daemon.agentProfiles[1]);
+  expect(paseo.agents.providers.claude).toEqual({ enabled: true });
+  expect(paseo.agents.providers.omp.enabled).toBe(true);
+  expect(paseo.agents.providers.omp.additionalModels.filter(model => model.isDefault).map(model => model.id)).toEqual([
+    "anthropic/claude-fable-5-2",
+  ]);
+  expect(paseo.agents.providers.omp.additionalModels[0]).toEqual({ id: "local/model", label: "Local" });
+  expect((await stat(paseoPath)).mode & 0o777).toBe(0o600);
+
+  const backupRoot = join(home, ".omp/config-backups");
+  const [backup] = await readdir(backupRoot);
+  expect(stdout).toContain(join(backupRoot, backup));
+  expect(await readFile(join(backupRoot, backup, ".omp/agent/config.yml"), "utf8")).toBe(localConfig);
+  expect(await json(join(backupRoot, backup, ".paseo/config.json"))).toEqual(localPaseo);
+  expect((await stat(join(backupRoot, backup, ".paseo/config.json"))).mode & 0o777).toBe(0o600);
+
+  const again = await install(home, "--apply");
+  expect(again.stdout).toContain("Nothing to change.");
+  expect(await readdir(backupRoot)).toEqual([backup]);
+});
+
+test("--only limits the run to one part", async () => {
+  const home = await newHome();
+  await put(home, ".paseo/config.json", {});
+  const { code } = await install(home, "--apply", "--only", "paseo");
+  expect(code).toBe(0);
+  // Only the backup of the Paseo file lands under .omp.
+  expect(await readdir(join(home, ".omp"))).toEqual(["config-backups"]);
+  expect((await json(join(home, ".paseo/config.json"))).pluginsEnabled).toBe(true);
+});
+
+test("a problem in one file stops the run before anything is written", async () => {
+  const home = await newHome();
+  const elsewhere = await put(home, "dotfiles/AGENTS.md", "# Linked\n");
+  await mkdir(join(home, ".omp/agent"), { recursive: true });
+  await symlink(elsewhere, join(home, ".omp/agent/AGENTS.md"));
+
+  const { stderr, code } = await install(home, "--apply");
+  expect(code).toBe(1);
+  expect(stderr).toContain("symbolic link");
+  expect(await readdir(join(home, ".omp/agent"))).toEqual(["AGENTS.md"]);
+  expect((await lstat(join(home, ".omp/agent/AGENTS.md"))).isSymbolicLink()).toBe(true);
+  expect(await readFile(elsewhere, "utf8")).toBe("# Linked\n");
+});
+
+test("a hard-linked target and a target that is not UTF-8 are refused untouched", async () => {
+  const linked = await newHome();
+  const original = await put(linked, "dotfiles/AGENTS.md", "# Shared\n");
+  await mkdir(join(linked, ".omp/agent"), { recursive: true });
+  await link(original, join(linked, ".omp/agent/AGENTS.md"));
+  const first = await install(linked, "--apply");
+  expect(first.code).toBe(1);
+  expect(first.stderr).toContain("hard links");
+  expect((await stat(original)).nlink).toBe(2);
+  expect(await readdir(join(linked, ".omp/agent"))).toEqual(["AGENTS.md"]);
+
+  const latin = await newHome();
+  // "café" in Latin-1: a lenient decode would rewrite the last byte as U+FFFD.
+  const bytes = Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]);
+  const agents = join(latin, ".omp/agent/AGENTS.md");
+  await mkdir(join(latin, ".omp/agent"), { recursive: true });
+  await writeFile(agents, bytes);
+  const second = await install(latin, "--apply");
+  expect(second.code).toBe(1);
+  expect(second.stderr).toContain("UTF-8");
+  expect(Buffer.compare(await readFile(agents), bytes)).toBe(0);
+  expect(await readdir(join(latin, ".omp/agent"))).toEqual(["AGENTS.md"]);
+});
+
+test("markers mentioned in the user's own text are refused, and the file is left as it was", async () => {
+  const home = await newHome();
+  // Replacing "everything between the markers" here would delete the user's rules.
+  const mine = `# Mine\n\nI once used \`${BEGIN}\` here.\n\n## My rules\n\n- Ask before pushing.\n\nIt ended with \`${END}\`.\n`;
+  const agents = await put(home, ".omp/agent/AGENTS.md", mine);
+
+  const { stderr, code } = await install(home, "--apply");
+  expect(code).toBe(1);
+  expect(stderr).toContain("marker");
+  expect(await readFile(agents, "utf8")).toBe(mine);
+  expect(await readdir(join(home, ".omp/agent"))).toEqual(["AGENTS.md"]);
+});
+
+test("the instruction block is replaced in place on a later run", () => {
+  const first = withBlock("# Mine\n", "one");
+  const second = withBlock(`${first}\nAfter the block.\n`, "two");
+  expect(second).toBe(`# Mine\n\n${BEGIN}\ntwo\n${END}\n\nAfter the block.\n`);
+  expect(withBlock(second, "two")).toBe(second);
+  // Appending keeps every byte of the user's text, trailing whitespace included.
+  for (const mine of ["no newline", "one\n", "two\n\n", "  \n", "crlf\r\n"]) {
+    expect(withBlock(mine, "x").startsWith(mine), JSON.stringify(mine)).toBe(true);
+    expect(withBlock(mine, "x").endsWith(`\n\n${BEGIN}\nx\n${END}\n`), JSON.stringify(mine)).toBe(true);
+  }
+  for (const broken of [`${BEGIN}\nno end\n`, `${END}\n${BEGIN}\n`, `${BEGIN}\n${END}\n${BEGIN}\n${END}\n`]) {
+    expect(() => withBlock(broken, "x"), broken).toThrow("marker");
+  }
+});
+
+test("a managed list is merged by id even when the user's list has entries without one", () => {
+  const existing = [
+    { id: "mine", name: "Mine" },
+    { name: "no id", isDefault: true },
+    { id: "plan", modeId: "write" },
+    { id: "plan", stale: true },
+  ];
+  expect(merge(existing, [{ id: "plan", model: "new", isDefault: true }, { id: "build" }])).toEqual([
+    { id: "mine", name: "Mine" },
+    { name: "no id" },
+    { id: "plan", model: "new", isDefault: true },
+    { id: "build" },
+  ]);
+});
+
+test("a list without ids is replaced, and a key named __proto__ stays data", () => {
+  expect(merge({ list: ["a", "b"], keep: 1 }, { list: ["c"] })).toEqual({ list: ["c"], keep: 1 });
+  const merged = merge(JSON.parse('{"__proto__": {"local": true}}'), JSON.parse('{"__proto__": {"managed": true}}'));
+  expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+  expect(Object.getOwnPropertyDescriptor(merged, "__proto__").value).toEqual({ local: true, managed: true });
+});
