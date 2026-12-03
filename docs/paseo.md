@@ -91,7 +91,7 @@ Things to know:
 - **A committee costs two high-reasoning agents.** On a twelve-line file one member answered in three minutes and the other in twelve.
 - **Another skill may answer to "handoff".** If you have one that saves a session for later, say in your instructions which is which.
 - **A Gemini lead cannot start the agents these skills need**, for the reason given above: it has no `create_agent`.
-- *From source, not tried:* a name in OMP's `skills.manualSkills` leaves the list the model chooses from and stays available as `/skill:<name>` while skill commands are on, which is the default. A name in `skills.ignoredSkills` is left out altogether. Use the first to keep a skill for explicit use only.
+- *From source, not tried:* a name in OMP's `skills.manualSkills` leaves the skill list in the system prompt. It stays a `/skill:<name>` command while skill commands are on, which is the default, and the model can still read `skill://<name>` when it knows the name. The paragraph above names all four skills, so this alone does not keep a skill for explicit use. A name in `skills.ignoredSkills` is left out altogether.
 
 ## One provider for authentication
 
