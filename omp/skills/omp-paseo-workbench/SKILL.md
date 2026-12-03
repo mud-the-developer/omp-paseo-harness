@@ -18,7 +18,7 @@ Delegate through the native `task` tool. Keep lookups, questions and small low-r
 
 ## Staged work
 
-Split work with an open design, several subsystems or material risk into plan, build and read-only review, in that order. Plan it yourself, or with the user when a decision is theirs. The plan states the requirement, the scope (which callers, inputs and failures count, and what is out of scope) and the smallest design that meets it; add no hardening the requirement does not ask for. Hand the build to `task` subagents instead of writing it yourself, with disjoint file ownership and each concurrent writer in its own confirmed isolated checkout; review as below. You own integration and the final check.
+Split work with an open design, several subsystems or material risk into plan, build and read-only review, in that order. Plan it yourself, or with the user when a decision is theirs. The plan quotes the user's acceptance criteria unchanged, states the scope (which callers, inputs and failures count) and the smallest design that meets it, and adds no hardening the criteria do not ask for. Scope may narrow only what the criteria leave open: a case the user's guarantee covers stays in scope however unlikely, and a change to existing behavior is in scope. Hand the build to `task` subagents instead of writing it yourself, with disjoint file ownership and each concurrent writer in its own confirmed isolated checkout; review as below. You own integration and the final check.
 
 ## Review
 
@@ -26,7 +26,7 @@ Before you report a code or behavior change done, including one you made directl
 
 Pick the reviewer by the family of the model that wrote the change, not your own: `reviewer-claude` (starts on Claude) when a GPT model wrote it, `reviewer` (starts on GPT) when a Claude model wrote it, either one for Gemini. Fallback can move a reviewer to another family, so check which model actually ran. A review on the writer's family does not count as independent: say so in the report, and rerun on another family when quota allows.
 
-Give the reviewer the requirement, the scope and the settled decisions, and ask it to list findings outside the scope separately instead of counting them as defects. Send in-scope findings back to the builder, so the re-review stays on the other family, and review the final diff again; if you fix something yourself, pick the re-reviewer by the rule above. If a second round of fixes still brings new in-scope findings, stop patching and report them to the user. Report the last verdict as the reviewer gave it; the change is done only when the last review of the final diff found no in-scope defect.
+Give the reviewer the user's acceptance criteria verbatim, the scope, the settled decisions and any earlier findings. Ask it to list findings outside the scope separately, and to flag any exclusion that contradicts the criteria; such a finding counts as in scope. Send in-scope findings back to the builder, so the re-review stays on the other family, and review the final diff again; if you fix something yourself, pick the re-reviewer by the rule above. If a second round of fixes still brings new in-scope findings, stop patching and report them to the user. In the report, keep the reviewer's last verdict apart from defect resolution: list each earlier finding as fixed with the evidence, or open. The change is done only when the last review of the final diff found no in-scope defect and every earlier in-scope finding is verified fixed.
 
 ## Brief
 
