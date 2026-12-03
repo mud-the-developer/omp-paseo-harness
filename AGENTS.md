@@ -4,7 +4,7 @@ Humans start at [README.md](README.md). This file is for an agent that was asked
 
 ## What this is
 
-Configuration for OMP and Paseo: roles, fallback chains and the Advisor in [`omp/config.yml`](omp/config.yml), per-model prompt rules in [`omp/model-harness.json`](omp/model-harness.json), global instructions in [`omp/instructions/`](omp/instructions/), and agent profiles in [`paseo/config.json`](paseo/config.json). [`scripts/install.mjs`](scripts/install.mjs) merges them into a home directory. The files under `omp/instructions/` are what gets installed for the user's sessions; they are not instructions for you here.
+Configuration for OMP and Paseo: roles, fallback chains and the Advisor in [`omp/config.yml`](omp/config.yml), per-model prompt rules in [`omp/model-harness.json`](omp/model-harness.json), global instructions in [`omp/instructions/`](omp/instructions/), a delegation skill in [`omp/skills/`](omp/skills/), and agent profiles in [`paseo/config.json`](paseo/config.json). [`scripts/install.mjs`](scripts/install.mjs) merges them into a home directory. The files under `omp/instructions/` and `omp/skills/` are what gets installed for the user's sessions; they are not instructions for you here.
 
 ## Installing for a user
 
@@ -46,6 +46,6 @@ Set it up only when the user asks for it. [docs/gemini-acp.md](docs/gemini-acp.m
 ## Changing this repository
 
 - Run `bun test` after every change. It needs nothing but Bun.
-- Keep the harness rules short, and put a rule there only when it answers a habit of one model family. Rules for every model belong in `omp/instructions/AGENTS.md`.
+- Keep the harness rules short, and put a rule there only when it answers a habit of one model family. Rules for every model belong in `omp/instructions/AGENTS.md`. Steps only a Paseo lead uses belong in `omp/skills/omp-paseo-workbench/`; keep the instruction block naming that skill.
 - In the docs, say what was run and what was only read in source. Sentences marked *from source* are the second kind.
 - Keep machine-specific values out: host names, addresses, account names, absolute paths.

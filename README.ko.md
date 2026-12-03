@@ -37,7 +37,7 @@ flowchart LR
 | Fallback 체인 | 모델이 실패하거나 쿼터가 얼마 남지 않으면 세션이 멈추지 않고 다른 모델로, 이어서 다른 구독으로 넘어간다. | [`omp/config.yml`](omp/config.yml) |
 | Advisor | 다른 계열의 모델이 메인 세션의 최종 답을 읽고, 문제를 찾으면 리드를 다시 깨운다. | [`omp/config.yml`](omp/config.yml) |
 | 모델 하네스 | OMP 확장이 모델 계열에 맞는 짧은 규칙을 시스템 프롬프트 끝에 붙인다. | [`omp/model-harness.json`](omp/model-harness.json) |
-| 지침 | 승인 경계, 그리고 리드가 언제 Paseo 프로필에 일을 넘길지 정한 문단. | [`omp/instructions/`](omp/instructions/) |
+| 지침 | 승인 경계, 리드가 언제 Paseo 프로필에 일을 넘길지 정한 짧은 블록, 어떻게 넘길지 적은 스킬. | [`omp/instructions/`](omp/instructions/), [`omp/skills/`](omp/skills/) |
 | Paseo 프로필 | 에이전트 프로필 여섯 개: `plan`, `build`, `review`, `routine-review`, `second-opinion`, `quick`. | [`paseo/config.json`](paseo/config.json) |
 | 사용량 플러그인 | Paseo 사용량 목록에 Codex 로그인을 하나씩, Antigravity 쿼터를 한 줄로 보인다. | [`paseo/plugins/omp-usage/`](paseo/plugins/omp-usage/) |
 
@@ -49,7 +49,7 @@ flowchart LR
 - **OMP 메인 세션마다 Advisor가 붙는다.** Paseo가 띄운 OMP 에이전트도 마찬가지다. 최종 답마다 리뷰가 한 번 더 생기고, Advisor가 파일을 직접 읽으므로 리뷰 한 번에 모델 호출이 여러 번 나갈 수 있다.
 - **에이전트에 승인 정책이 생긴다.** 지침 블록은 요청 범위 안의 커밋, 로컬 설치, 설정 수정을 묻지 않고 진행하게 하고, 위임도 묻지 않고 하게 한다. 파괴적인 작업, 자격 증명의 노출·복사·커밋, 구독 밖에서 생기는 API·연산 비용, push나 배포 같은 외부 게시는 사용자의 승인을 받게 한다. [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md)를 읽고, 자기 규칙과 다르면 먼저 고친다.
 - **Paseo에서는 OMP 리드가 다른 에이전트를 스스로 띄운다.** Paseo 도구가 주입된 뒤부터다. 코드 변경을 완료로 보고하기 전에 리뷰어를 띄우고, 설계가 열려 있거나 여러 하위 시스템에 걸치거나 위험이 큰 작업에는 계획·구현·리뷰 에이전트를 따로 띄운다.
-- **Paseo 자체 스킬은 선택이다.** Paseo 앱에서 `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff`를 설치하면, 지침 블록의 한 문단이 이 스킬들과 위임 규칙을 어떻게 함께 쓸지 정한다. [Paseo 자체 스킬](docs/paseo.md#paseos-own-skills)에 적었다.
+- **Paseo 자체 스킬은 선택이다.** Paseo 앱에서 `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff`를 설치하면, 여기서 설치하는 `omp-paseo-workbench` 스킬이 이 스킬들과 위임 규칙을 어떻게 함께 쓸지 정한다. [Paseo 자체 스킬](docs/paseo.md#paseos-own-skills)에 적었다.
 - **확장 컨텍스트가 켜진다.** OMP는 `extendedContext`를 "Use larger context windows where supported; may incur premium pricing"이라고 설명한다. 토큰 단위로 과금되는 경로를 쓰면 설치하기 전에 `omp/config.yml`에서 `false`로 바꾼다. 한 번 설치한 뒤에는 줄을 지우는 것으로는 부족하다. 병합이 이미 있는 값을 그대로 두기 때문이다.
 
 ## 설치
@@ -79,11 +79,11 @@ paseo plugin install "$PWD/paseo/plugins/omp-usage"
 | --- | --- |
 | `~/.omp/agent/config.yml` | 키 단위로 병합한다. 이 저장소에 없는 키는 그대로 둔다. 목록은 통째로 바꾼다. 파일이 바뀌면 다시 쓰므로 주석이 사라진다. |
 | `~/.omp/agent/extensions/model-harness.ts` | 교체한다. |
-| `~/.agents/model-harness.json` | 교체한다. |
+| `~/.agents/model-harness.json`, `~/.agents/skills/omp-paseo-workbench/` | 교체한다. |
 | `~/.omp/agent/AGENTS.md`, `APPEND_SYSTEM.md` | `<!-- BEGIN omp-paseo-harness -->`와 `<!-- END … -->` 사이의 블록을 더하고, 다음 실행부터는 그 블록만 바꾼다. 블록 밖은 한 바이트도 바꾸지 않는다. 두 표시 줄은 예약되어 있어서, 다른 곳에 표시가 나오는 파일은 거부한다. |
 | `~/.paseo/config.json` | 같은 방식으로 병합한다. 프로필과 모델은 `id`로 맞춘다. 관리하는 `id`의 항목은 통째로 바꾸므로 거기에 더해 둔 필드는 사라지고, 같은 `id`의 둘째 항목은 지운다. 나머지 항목은 그대로 두고, 다른 모델의 `isDefault`는 지운다. 파일이 없으면 건너뛴다. |
 
-이미 있던 파일은 먼저 `~/.omp/config-backups/omp-paseo-harness-<시각>/`에 복사한다. 설치기는 OMP, Paseo, 플러그인을 설치하지 않고 어디에도 로그인하지 않는다. 데몬 비밀번호 해시가 들어 있는 `~/.paseo/config.json`은 읽고 다시 쓴다. 값은 그대로 옮기고, 파일과 백업은 원래 파일의 권한 비트를 유지한다. 다른 자격 증명 저장소는 읽지 않는다. 대상이 심볼릭 링크이거나, 하드 링크가 더 있거나, 올바른 UTF-8이 아니면 아무것도 쓰지 않고 멈춘다. 지우는 기능은 없다. 되돌리려면 있던 파일은 백업에서 복원하고, 설치기가 새로 만든 파일은 지운다.
+이미 있던 파일은 먼저 `~/.omp/config-backups/omp-paseo-harness-<시각>/`에 복사한다. 설치기는 OMP, Paseo, 플러그인을 설치하지 않고 어디에도 로그인하지 않는다. 데몬 비밀번호 해시가 들어 있는 `~/.paseo/config.json`은 읽고 다시 쓴다. 값은 그대로 옮기고, 파일과 백업은 원래 파일의 권한 비트를 유지한다. 다른 자격 증명 저장소는 읽지 않는다. 대상이 심볼릭 링크이거나, 하드 링크가 더 있거나, 올바른 UTF-8이 아니거나, 설치할 스킬 폴더나 그 아래 `references` 폴더가 심볼릭 링크이거나 폴더가 아니면 아무것도 쓰지 않고 멈춘다. 지우는 기능은 없다. 되돌리려면 있던 파일은 백업에서 복원하고, 설치기가 새로 만든 파일은 지운다.
 
 ## 경로 한눈에 보기
 
@@ -124,7 +124,7 @@ OMP는 요청을 보내기 전에 쿼터 보고를 읽고 10% 이하로 남으�
 
 ## 모델마다 붙는 규칙
 
-하네스는 일부러 얇게 둔다. 승인 경계와 위임 규칙은 전역 지침에 있고, 하네스는 한 모델 계열에만 있는 버릇을 다룬다. 규칙은 영어 그대로 모델에 전달된다.
+하네스는 일부러 얇게 둔다. 승인 경계와 언제 위임할지는 전역 지침에, Paseo에서 어떻게 위임할지는 `omp-paseo-workbench` 스킬에 있고, 하네스는 한 모델 계열에만 있는 버릇을 다룬다. 규칙은 영어 그대로 모델에 전달된다.
 
 **GPT-6.2 Sol, Astra**
 
@@ -166,7 +166,7 @@ Linux 워크스테이션 한 대에서 OMP 19.2.1, Paseo 0.18.2, Bun 1.4.4로 �
 - 429를 돌려주는 가짜 공급자로 실패하는 모델 셋을 차례로 지나 넷째 모델이 답했다.
 - 버그 둘 중 하나만 고치고 테스트를 건너뛴 에이전트에 Advisor가 `blocker`를 냈다. 에이전트는 다시 깨어 나머지를 고치고 테스트를 돌렸다. 이때 Advisor는 Fable 5.2였다. 여기서 배포하는 Advisor인 Astra는 같은 과제에서 9초 만에 `blocker`를 냈다.
 - README에 한 문장을 더하는 일은 리드가 직접 했다. 자료가 깨지는 버그를 맡기자 리드는 프로필을 읽고 `plan` 에이전트를 만든 뒤 턴을 끝냈고, 계획을 받아 구현한 다음 리뷰 에이전트를 만들고 둘을 보관했다. 당시 리드는 Astra였다. Fable 리드로는 계획·구현·리뷰를 나눠 맡기는 과정을 다시 해 보지 않았다.
-- Paseo 스킬을 설치한 상태에서 Fable 리드가 advisor, committee, handoff를 지침대로 실행했다. 실행마다 무엇을 했는지는 [docs/paseo.md](docs/paseo.md#paseos-own-skills)에 있다.
+- Paseo 스킬을 설치한 상태에서 Fable 리드가 advisor, committee, handoff를 당시 지침대로 실행했다. 실행마다 무엇을 했는지는 [docs/paseo.md](docs/paseo.md#paseos-own-skills)에 있다. 그 뒤 위임 절차를 `omp-paseo-workbench` 스킬로 옮겼다. 스킬로는 일상 리뷰를 한 번 실행했고 적힌 대로 됐으며, 위 세 가지는 다시 실행하지 않았다.
 
 확인하지 않았다.
 

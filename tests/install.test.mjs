@@ -65,6 +65,14 @@ test("an empty home gets the OMP files, and Paseo is skipped until its config ex
   expect(await readFile(join(home, ".omp/agent/extensions/model-harness.ts"), "utf8")).toBe(
     await readFile(join(repo, "omp/extensions/model-harness.ts"), "utf8"),
   );
+  for (const file of ["SKILL.md", "references/native.md"]) {
+    expect(await readFile(join(home, ".agents/skills/omp-paseo-workbench", file), "utf8")).toBe(
+      await readFile(join(repo, "omp/skills/omp-paseo-workbench", file), "utf8"),
+    );
+  }
+  // The instruction block sends the lead to this skill by name.
+  const named = (await readFile(join(home, ".omp/agent/AGENTS.md"), "utf8")).match(/Read the `([a-z0-9-]+)` skill/)[1];
+  expect(await readFile(join(home, ".agents/skills", named, "SKILL.md"), "utf8")).toContain(`name: ${named}\n`);
   expect(await readFile(join(home, ".omp/agent/AGENTS.md"), "utf8")).toStartWith(BEGIN);
   expect(await readdir(home)).not.toContain(".paseo");
 
@@ -175,6 +183,55 @@ test("a problem in one file stops the run before anything is written", async () 
   expect(await readdir(join(home, ".omp/agent"))).toEqual(["AGENTS.md"]);
   expect((await lstat(join(home, ".omp/agent/AGENTS.md"))).isSymbolicLink()).toBe(true);
   expect(await readFile(elsewhere, "utf8")).toBe("# Linked\n");
+});
+
+test("a linked skill folder stops the run before anything is written", async () => {
+  const home = await newHome();
+  const outside = await newHome();
+  const sentinel = await put(outside, "SKILL.md", "# Fork\n");
+  const skills = join(home, ".agents/skills");
+  const linkPath = join(skills, "omp-paseo-workbench");
+  await mkdir(skills, { recursive: true });
+  await symlink(outside, linkPath, "dir");
+
+  const { stderr, code } = await install(home, "--apply");
+  expect(code).toBe(1);
+  expect(stderr).toContain(`${linkPath} is a symbolic link`);
+  expect(await readFile(sentinel, "utf8")).toBe("# Fork\n");
+  expect(await readdir(outside)).toEqual(["SKILL.md"]);
+  expect(await readdir(home)).toEqual([".agents"]);
+  expect(await readdir(join(home, ".agents"))).toEqual(["skills"]);
+  expect(await readdir(skills)).toEqual(["omp-paseo-workbench"]);
+  expect((await lstat(linkPath)).isSymbolicLink()).toBe(true);
+});
+
+test("a linked references folder inside the skill stops the run before anything is written", async () => {
+  const home = await newHome();
+  const outside = await newHome();
+  const skill = join(home, ".agents/skills/omp-paseo-workbench");
+  await mkdir(skill, { recursive: true });
+  await symlink(outside, join(skill, "references"), "dir");
+
+  const { stderr, code } = await install(home, "--apply");
+  expect(code).toBe(1);
+  expect(stderr).toContain(`${join(skill, "references")} is a symbolic link`);
+  expect(await readdir(outside)).toEqual([]);
+  expect(await readdir(skill)).toEqual(["references"]);
+  expect(await readdir(home)).toEqual([".agents"]);
+});
+
+test("a linked skills root can receive the managed skill", async () => {
+  const home = await newHome();
+  const outside = await newHome();
+  await mkdir(join(home, ".agents"));
+  await symlink(outside, join(home, ".agents/skills"), "dir");
+
+  expect((await install(home, "--apply")).code).toBe(0);
+  for (const file of ["SKILL.md", "references/native.md"]) {
+    expect(await readFile(join(outside, "omp-paseo-workbench", file), "utf8")).toBe(
+      await readFile(join(repo, "omp/skills/omp-paseo-workbench", file), "utf8"),
+    );
+  }
 });
 
 test("a hard-linked target and a target that is not UTF-8 are refused untouched", async () => {

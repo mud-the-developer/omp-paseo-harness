@@ -17,6 +17,8 @@ const FILES = [
   { part: "omp", source: "omp/config.yml", target: ".omp/agent/config.yml", how: "merge" },
   { part: "omp", source: "omp/extensions/model-harness.ts", target: ".omp/agent/extensions/model-harness.ts", how: "replace" },
   { part: "omp", source: "omp/model-harness.json", target: ".agents/model-harness.json", how: "replace" },
+  { part: "omp", source: "omp/skills/omp-paseo-workbench/SKILL.md", target: ".agents/skills/omp-paseo-workbench/SKILL.md", folder: ".agents/skills/omp-paseo-workbench", how: "replace" },
+  { part: "omp", source: "omp/skills/omp-paseo-workbench/references/native.md", target: ".agents/skills/omp-paseo-workbench/references/native.md", folder: ".agents/skills/omp-paseo-workbench", how: "replace" },
   { part: "omp", source: "omp/instructions/AGENTS.md", target: ".omp/agent/AGENTS.md", how: "block" },
   { part: "omp", source: "omp/instructions/APPEND_SYSTEM.md", target: ".omp/agent/APPEND_SYSTEM.md", how: "block" },
   // Paseo writes this file itself, so it must exist before anything is merged into it.
@@ -162,8 +164,27 @@ async function readExisting(path) {
   return { text, mode: stat.mode & 0o777 };
 }
 
+// User-managed roots may be links. Follow none within the installed skill itself.
+async function checkOwnedFolders(home, folder, target) {
+  let path = home;
+  const parents = target.slice(folder.length + 1).split("/").slice(0, -1);
+  for (const part of [folder, ...parents]) {
+    path = join(path, part);
+    let stat;
+    try {
+      stat = await lstat(path);
+    } catch (error) {
+      if (error.code === "ENOENT") return;
+      throw error;
+    }
+    if (stat.isSymbolicLink()) throw new Error(`${path} is a symbolic link; install into the folder it points at yourself`);
+    if (!stat.isDirectory()) throw new Error(`${path} is not a folder`);
+  }
+}
+
 async function planFile(file, home) {
   const target = join(home, ...file.target.split("/"));
+  if (file.folder) await checkOwnedFolders(home, file.folder, file.target);
   const source = await readFile(join(repo, ...file.source.split("/")), "utf8");
   const existing = await readExisting(target);
   if (!existing && file.needsTarget) return { ...file, action: "skip" };
