@@ -40,10 +40,10 @@ One paragraph in the global instructions does the routing. In short:
 1. Lookups, questions and contained edits stay with the lead.
 2. Work with an open design, several subsystems or material risk is split into plan, build and an independent read-only review, each a separate agent from the matching profile. The lead does a stage itself when it already runs that profile's model.
 3. Any other code or behavior change, including one the lead made itself, is checked read-only by the routine-review profile before it is reported done. Documentation, comments, formatting and renames are exempt.
-4. After handing work over, the lead ends its turn. A Paseo agent's result arrives as a new message after the turn ends.
+4. When the next step depends on a Paseo agent, the lead ends its turn. The agent's result arrives as a new message after the turn ends.
 5. A Paseo agent is created in the lead's workspace, a sole builder included. For another directory the lead reuses the workspace that exists for it. It creates a workspace only when there is none or for concurrent writers, who get a worktree each, and creates it as a background workspace unless the user wants to watch it. It does not archive a workspace it created; it names the workspace in its report.
 
-The paragraph tells the lead to start each brief with `WORKBENCH_WORKER`. That is only a marker. The same instructions tell an agent that receives it to do its slice and report, and not to interview the user or start agents of its own. `worker` and `worker_strong` are agent names the paragraph uses when a project defines them; otherwise it falls back to OMP's `task`.
+The paragraph tells the lead to start each brief with `WORKBENCH_WORKER`; a handoff briefing is the exception, as described below. That is only a marker. The same instructions tell an agent that receives it to do its slice and report, and not to interview the user or start agents of its own.
 
 Lessons that shaped the wording:
 
