@@ -10,29 +10,24 @@
 [English](README.md) · 세부 문서(`docs/`)는 영어로만 있다.
 
 ```mermaid
-flowchart LR
-    you([You]) --> lead
+%%{init: {"themeVariables": {"fontSize": "14px"}, "flowchart": {"nodeSpacing": 32, "rankSpacing": 30}}}%%
+flowchart TB
+    you([You]) --> lead["Lead<br/>Claude Fable 5.2"]
+    advisor["Advisor<br/>GPT-6.2 Astra"] -. "checks the final answer" .-> lead
+    lead -- "small slices" --> sub["Subagents<br/>GPT-6.2 Sol"]
+    lead -- "larger or risky work" --> plan["Paseo plan<br/>Claude Opus 5.5"]
+    lead -- "before reporting a change" --> routine["Paseo routine-review<br/>Gemini 4 Neon"]
+    plan --> build["Paseo build<br/>GPT-6.2 Astra"] --> review["Paseo review<br/>Gemini 4 Neon"]
 
-    subgraph session["Every OMP main session"]
-        lead["Lead<br/>Claude Fable 5.2"]
-        sub["Subagents<br/>GPT-6.2 Sol and Astra"]
-        advisor["Advisor<br/>GPT-6.2 Astra"]
-        lead -->|delegates| sub
-        advisor -.->|reviews the final answer| lead
-    end
-
-    subgraph profiles["Paseo profiles"]
-        plan["plan<br/>Claude Opus 5.5"]
-        build["build<br/>GPT-6.2 Astra"]
-        review["review, routine-review<br/>Gemini 4 Neon"]
-    end
-
-    lead -->|"staged or risky work"| plan
-    lead --> build
-    lead -->|"before reporting a change done"| review
+    classDef claude fill:#fbe9dc,stroke:#c2703d,color:#1f2328
+    classDef gpt fill:#dff3e8,stroke:#2f8f5b,color:#1f2328
+    classDef gemini fill:#e2e8ff,stroke:#4f6bd8,color:#1f2328
+    class lead,plan claude
+    class advisor,sub,build gpt
+    class review,routine gemini
 ```
 
-그림의 모든 모델에는 나머지 두 구독으로 넘어가는 fallback 체인이 있고, 모델 계열마다 한 줄에서 네 줄짜리 프롬프트 규칙이 붙는다.
+주황은 Claude 구독, 초록은 ChatGPT, 파랑은 Gemini다. 그림의 모든 모델에는 나머지 두 구독으로 넘어가는 fallback 체인이 있고, 모델 계열마다 한 줄에서 네 줄짜리 프롬프트 규칙이 붙는다.
 
 ## 들어 있는 것
 
