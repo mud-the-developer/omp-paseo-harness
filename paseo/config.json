@@ -73,7 +73,33 @@
               { "id": "max", "label": "Max" }
             ]
           }
-        ]
+        ],
+        "paseoTools": {
+          "disabledTools": [
+            "create_schedule",
+            "inspect_schedule",
+            "pause_schedule",
+            "resume_schedule",
+            "update_schedule",
+            "delete_schedule",
+            "list_schedules",
+            "schedule_logs",
+            "run_schedule_once",
+            "create_heartbeat",
+            "delete_heartbeat",
+            "list_workspace_scripts",
+            "start_workspace_script",
+            "stop_workspace_script",
+            "subscribe_change_request",
+            "unsubscribe_change_request",
+            "list_terminals",
+            "create_terminal",
+            "kill_terminal",
+            "capture_terminal",
+            "send_terminal_keys",
+            "archive_workspace"
+          ]
+        }
       }
     }
   }

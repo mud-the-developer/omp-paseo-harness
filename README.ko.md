@@ -47,8 +47,9 @@ flowchart LR
 - **Claude Fable 5.2가 기본 모델이 된다.** `modelRoles.default`가 바뀌므로, 다른 모델을 고르지 않으면 새 OMP 세션은 여기서 시작한다.
 - **OMP 메인 세션마다 Advisor가 붙는다.** Paseo가 띄운 OMP 에이전트도 마찬가지다. 최종 답마다 리뷰가 한 번 더 생기고, Advisor가 파일을 직접 읽으므로 리뷰 한 번에 모델 호출이 여러 번 나갈 수 있다.
 - **에이전트에 승인 정책이 생긴다.** 지침 블록은 요청 범위 안의 커밋, 로컬 설치, 설정 수정을 묻지 않고 진행하게 하고, 위임도 묻지 않고 하게 한다. 파괴적인 작업, 자격 증명의 노출·복사·커밋, 구독 밖에서 생기는 API·연산 비용, push나 배포 같은 외부 게시는 사용자의 승인을 받게 한다. [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md)를 읽고, 자기 규칙과 다르면 먼저 고친다.
-- **Paseo에서도 OMP 리드는 OMP 자체 서브에이전트에 위임한다.** 설계가 열려 있거나 여러 하위 시스템에 걸치거나 위험이 큰 작업은 리드가 계획하고, 서브에이전트가 구현하며, 리뷰어가 변경분을 읽기 전용으로 확인한다. 코드나 동작을 바꾸면 완료로 보고하기 전에 이 확인을 거친다. Paseo 에이전트는 사용자가 요청할 때만 띄운다.
+- **Paseo에서도 OMP 리드는 OMP 자체 서브에이전트에 위임한다.** 설계가 열려 있거나 여러 하위 시스템에 걸치거나 위험이 큰 작업은 리드가 계획하고, OMP 기본 위임 안내에 따라 직접 구현하거나 서브에이전트에 맡기며, 리뷰어가 변경분을 읽기 전용으로 확인한다. 코드나 동작을 바꾸면 완료로 보고하기 전에 이 확인을 거친다. Paseo 에이전트는 사용자가 요청할 때만 띄운다.
 - **Paseo 자체 스킬은 선택이다.** Paseo 앱에서 `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff`를 설치하면, 여기서 설치하는 `omp-paseo-workbench` 스킬이 이 스킬들과 위임 규칙을 어떻게 함께 쓸지 정한다. [Paseo 자체 스킬](docs/paseo.md#paseos-own-skills)에 적었다.
+- **Paseo에서 새로 띄우는 OMP 에이전트는 Paseo 도구 22개를 받지 않는다.** `omp` 공급자에서 일정과 heartbeat, 워크스페이스 스크립트, 변경 요청 구독, 터미널, `archive_workspace`를 끈다. 한 번 잰 결과 첫 요청이 약 12% 줄었다. 이 목록은 이미 있는 `disabledTools` 목록을 통째로 바꾼다. 이 가운데 쓰는 도구가 있으면 설치하기 전에 `paseo/config.json`에서 고친다. [꺼 둔 Paseo 도구](docs/paseo.md#paseo-tools-switched-off-for-omp-agents)에 적었다.
 - **확장 컨텍스트가 켜진다.** OMP는 `extendedContext`를 "Use larger context windows where supported; may incur premium pricing"이라고 설명한다. 토큰 단위로 과금되는 경로를 쓰면 설치하기 전에 `omp/config.yml`에서 `false`로 바꾼다. 한 번 설치한 뒤에는 줄을 지우는 것으로는 부족하다. 병합이 이미 있는 값을 그대로 두기 때문이다.
 
 ## 설치

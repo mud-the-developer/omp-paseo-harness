@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | `agents.providers.omp.enabled` | `true` | The OMP provider is off by default. |
 | `agents.providers.omp.additionalModels` | Fable 5.2 as `isDefault`, thinking `medium` | An OMP agent created without a model started on the first model of the list, not on OMP's default role. `paseo provider models omp` reports `medium` as the default, but an agent created with `paseo run` and no thinking value still started at `high`, OMP's own default level. |
+| `agents.providers.omp.paseoTools.disabledTools` | 22 tool IDs | Removes Paseo tools the lead does not need from new OMP agents. See [below](#paseo-tools-switched-off-for-omp-agents). |
 | `daemon.mcp.injectIntoAgents` | `true` | Gives agents the Paseo tools (`list_profiles`, `create_agent`, …). Off by default. |
 | `daemon.agentProfiles` | Six profiles | See below. |
 | `pluginsEnabled` | `true` | Needed for the usage plugin. |
@@ -47,9 +48,9 @@ When the next step depends on a Paseo agent, end the turn with one line saying w
 
 **Keep the rule in `AGENTS.md`, not `daemon.appendSystemPrompt`.** Paseo passes that value as OMP's `--append-system-prompt`, which replaces the global `APPEND_SYSTEM.md` if you have one. The harness does not install that file.
 
-### Optional: trim Paseo tools for new OMP agents
+### Paseo tools switched off for OMP agents
 
-In `~/.paseo/config.json`, add the tool IDs below to `agents.providers.omp.paseoTools.disabledTools` (an array of strings). Run `paseo reload`; no daemon restart is needed. This affects new agents only and is not shipped in the harness configuration. Keep any tools you want agents to use.
+The harness sets `agents.providers.omp.paseoTools.disabledTools` in `~/.paseo/config.json` to the 22 tool IDs below. It takes effect after `paseo reload`, without a daemon restart, and affects new agents only. The installer replaces a list you already have, so to keep any of these tools, remove them from `paseo/config.json` before you install.
 
 One workstation measured first-request input tokens for a new Paseo OMP agent (Claude Haiku 5.5 at `low`, same folder). Groups were removed cumulatively; each reduction is from the previous row.
 
