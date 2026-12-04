@@ -22,8 +22,10 @@ const FILES = [
   { part: "omp", source: "omp/skills/omp-paseo-workbench/references/native.md", target: ".agents/skills/omp-paseo-workbench/references/native.md", folder: ".agents/skills/omp-paseo-workbench", how: "replace" },
   { part: "omp", source: "omp/instructions/AGENTS.md", target: ".omp/agent/AGENTS.md", how: "block" },
   { part: "omp", target: ".omp/agent/APPEND_SYSTEM.md", how: "remove" },
+  // The server's own setup registers it, so only an entry that is already there is switched off.
+  { part: "omp", source: "omp/mcp.json", target: ".omp/agent/mcp.json", how: "merge", needsEntry: ["mcpServers", "ai-memory"], skipNote: "no readable ai-memory server entry to switch off" },
   // Paseo writes this file itself, so it must exist before anything is merged into it.
-  { part: "paseo", source: "paseo/config.json", target: ".paseo/config.json", how: "merge", needsTarget: true },
+  { part: "paseo", source: "paseo/config.json", target: ".paseo/config.json", how: "merge", needsTarget: true, skipNote: "not found: start the Paseo daemon once, then run this again" },
 ];
 
 const USAGE = `Usage: bun scripts/install.mjs [--apply] [--only omp|paseo] [--home <dir>]
@@ -59,6 +61,7 @@ function parseArgs(argv) {
 
 const isMapping = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const hasId = entry => isMapping(entry) && typeof entry.id === "string";
+const entryAt = (value, keys) => keys.reduce((node, key) => (isMapping(node) && Object.hasOwn(node, key) ? node[key] : undefined), value);
 
 /**
  * Mappings merge key by key and the managed side wins. A managed list whose
@@ -217,6 +220,27 @@ async function mentionsMarker(path) {
   }
 }
 
+// Follows links, like mentionsMarker: "skip" when no readable mapping holds the
+// entry, "same" when the merge would change nothing, "change" otherwise.
+async function entryState(path, keys, managed) {
+  let text;
+  try {
+    if (!(await stat(path)).isFile()) return "skip";
+    text = await readFile(path, "utf8");
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "ELOOP", "EACCES"].includes(error.code)) return "skip";
+    throw error;
+  }
+  let before;
+  try {
+    before = parse(text, path);
+  } catch {
+    return "skip";
+  }
+  if (!isMapping(entryAt(before, keys))) return "skip";
+  return Bun.deepEquals(before, merge(before, managed), true) ? "same" : "change";
+}
+
 async function planFile(file, home) {
   const target = join(home, ...file.target.split("/"));
   if (file.folder) await checkOwnedFolders(home, file.folder, file.target);
@@ -231,14 +255,21 @@ async function planFile(file, home) {
     if (!existing || content === existing.text) return { ...file, action: "same", path: target };
     return { ...file, action: "remove", path: target, content, existed: true, mode: existing.mode };
   }
-  const existing = await readExisting(target);
   const source = await readFile(join(repo, ...file.source.split("/")), "utf8");
+  if (file.needsEntry) {
+    // An optional switch: a file it would not change never goes through the write guards.
+    const state = await entryState(target, file.needsEntry, parse(source, file.source));
+    if (state !== "change") return { ...file, action: state, path: target };
+  }
+  const existing = await readExisting(target);
   if (!existing && file.needsTarget) return { ...file, action: "skip" };
   let content;
   let unchanged;
   if (file.how === "merge") {
     const managed = parse(source, file.source);
     const before = existing ? parse(existing.text, target) : undefined;
+    // Decide on the guarded read: the file may have changed since the probe.
+    if (file.needsEntry && !isMapping(entryAt(before, file.needsEntry))) return { ...file, action: "skip" };
     const merged = before ? merge(before, managed) : managed;
     // A new file is the source as written, comments included.
     content = before ? serialize(merged, file.target) : source;
@@ -287,7 +318,7 @@ async function main() {
 
   console.log(`${apply ? "APPLY" : "DRY-RUN"}  home=${home}`);
   for (const file of planned) {
-    const note = file.action === "skip" ? "  (not found: start the Paseo daemon once, then run this again)" : "";
+    const note = file.action === "skip" ? `  (${file.skipNote})` : "";
     console.log(`  ${file.action.padEnd(8)}${file.target}${note}`);
   }
   const writes = planned.filter(file => !["same", "skip"].includes(file.action));

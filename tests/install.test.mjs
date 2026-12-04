@@ -401,3 +401,78 @@ test("a list without ids is replaced, and a key named __proto__ stays data", () 
   expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
   expect(Object.getOwnPropertyDescriptor(merged, "__proto__").value).toEqual({ local: true, managed: true });
 });
+
+test("an existing ai-memory MCP entry is switched off and the rest of the file is kept", async () => {
+  const home = await newHome();
+  const local = {
+    mcpServers: {
+      "ai-memory": { type: "stdio", command: "ai-memory", args: ["mcp-bridge"], enabled: true },
+      other: { command: "other", env: { TOKEN: "kept-token" } },
+    },
+    mine: 1,
+  };
+  const path = await put(home, ".omp/agent/mcp.json", local, 0o640);
+
+  const { stdout, code } = await install(home, "--apply", "--only", "omp");
+  expect(code).toBe(0);
+  expect(await json(path)).toEqual({
+    mcpServers: { "ai-memory": { ...local.mcpServers["ai-memory"], enabled: false }, other: local.mcpServers.other },
+    mine: 1,
+  });
+  expect((await stat(path)).mode & 0o777).toBe(0o640);
+  const backupRoot = join(home, ".omp/config-backups");
+  const [backup] = await readdir(backupRoot);
+  expect(stdout).toContain(join(backupRoot, backup));
+  expect(await json(join(backupRoot, backup, ".omp/agent/mcp.json"))).toEqual(local);
+  expect((await stat(join(backupRoot, backup, ".omp/agent/mcp.json"))).mode & 0o777).toBe(0o640);
+
+  const again = await install(home, "--apply", "--only", "omp");
+  expect(again.stdout).toContain("Nothing to change.");
+});
+
+test("an MCP file the switch would not change is left alone, linked or not", async () => {
+  const untouched = [
+    { mcpServers: { other: { command: "other" } } },
+    { mcpServers: { "ai-memory": "not a mapping" } },
+    { mcpServers: [] },
+    { mcpServers: { "ai-memory": { command: "ai-memory", enabled: false } } },
+    "not json",
+  ];
+  for (const content of untouched) {
+    for (const linked of [false, true]) {
+      const home = await newHome();
+      const real = await put(home, linked ? "dotfiles/mcp.json" : ".omp/agent/mcp.json", content);
+      const before = await readFile(real, "utf8");
+      if (linked) {
+        await mkdir(join(home, ".omp/agent"), { recursive: true });
+        await symlink(real, join(home, ".omp/agent/mcp.json"));
+      }
+      const { stdout, code } = await install(home, "--apply", "--only", "omp");
+      expect(code).toBe(0);
+      expect(stdout).toMatch(/(skip|same)\s+\.omp\/agent\/mcp\.json/);
+      expect(await readFile(real, "utf8")).toBe(before);
+      expect((await lstat(join(home, ".omp/agent/mcp.json"))).isSymbolicLink()).toBe(linked);
+    }
+  }
+
+  // Nothing registered: the file is not created.
+  const empty = await newHome();
+  expect((await install(empty, "--apply", "--only", "omp")).stdout).toMatch(/skip\s+\.omp\/agent\/mcp\.json/);
+  expect(await lstat(join(empty, ".omp/agent/mcp.json")).catch(error => error.code)).toBe("ENOENT");
+
+  // An unreadable file cannot be shown to need the switch, so it does not stop the install.
+  const locked = await newHome();
+  await put(locked, ".omp/agent/mcp.json", {}, 0o000);
+  expect((await install(locked, "--apply", "--only", "omp")).code).toBe(0);
+
+  // A linked file that would change is refused like any other target, before anything is written.
+  const home = await newHome();
+  const real = await put(home, "dotfiles/mcp.json", { mcpServers: { "ai-memory": { command: "ai-memory" } } });
+  await mkdir(join(home, ".omp/agent"), { recursive: true });
+  await symlink(real, join(home, ".omp/agent/mcp.json"));
+  const { stderr, code } = await install(home, "--apply", "--only", "omp");
+  expect(code).toBe(1);
+  expect(stderr).toContain("symbolic link");
+  expect(await json(real)).toEqual({ mcpServers: { "ai-memory": { command: "ai-memory" } } });
+  expect(await readdir(join(home, ".omp/agent"))).toEqual(["mcp.json"]);
+});

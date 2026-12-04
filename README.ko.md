@@ -50,6 +50,7 @@ flowchart LR
 - **Paseo에서도 OMP 리드는 OMP 자체 서브에이전트에 위임한다.** 설계가 열려 있거나 여러 하위 시스템에 걸치거나 위험이 큰 작업은 리드가 계획하고, OMP 기본 위임 안내에 따라 직접 구현하거나 서브에이전트에 맡기며, 리뷰어가 변경분을 읽기 전용으로 확인한다. 코드나 동작을 바꾸면 완료로 보고하기 전에 이 확인을 거친다. Paseo 에이전트는 사용자가 요청할 때만 띄운다.
 - **Paseo 자체 스킬은 선택이다.** Paseo 앱에서 `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff`를 설치하면, 여기서 설치하는 `omp-paseo-workbench` 스킬이 이 스킬들과 위임 규칙을 어떻게 함께 쓸지 정한다. [Paseo 자체 스킬](docs/paseo.md#paseos-own-skills)에 적었다.
 - **Paseo에서 새로 띄우는 OMP 에이전트는 Paseo 도구 22개를 받지 않는다.** `omp` 공급자에서 일정과 heartbeat, 워크스페이스 스크립트, 변경 요청 구독, 터미널, `archive_workspace`를 끈다. 한 번 잰 결과 첫 요청이 약 12% 줄었다. 이 목록은 이미 있는 `disabledTools` 목록을 통째로 바꾼다. 이 가운데 쓰는 도구가 있으면 설치하기 전에 `paseo/config.json`에서 고친다. [꺼 둔 Paseo 도구](docs/paseo.md#paseo-tools-switched-off-for-omp-agents)에 적었다.
+- **OMP에 등록된 ai-memory 서버를 끈다.** `~/.omp/agent/mcp.json`에 `ai-memory` 항목이 있으면 설치기가 그 `enabled`를 `false`로 바꾼다. 항목이 없으면 아무것도 하지 않는다. [ai-memory](https://github.com/akitaonrails/ai-memory)의 스킬은 CLI를 부르고, 한 번 잰 결과 MCP 등록은 요청마다 11,251자를 더했다. 켜 두려면 설치하기 전에 `omp/mcp.json`에서 `enabled`를 `true`로 바꾼다.
 - **확장 컨텍스트가 켜진다.** OMP는 `extendedContext`를 "Use larger context windows where supported; may incur premium pricing"이라고 설명한다. 토큰 단위로 과금되는 경로를 쓰면 설치하기 전에 `omp/config.yml`에서 `false`로 바꾼다. 한 번 설치한 뒤에는 줄을 지우는 것으로는 부족하다. 병합이 이미 있는 값을 그대로 두기 때문이다.
 
 ## 설치
@@ -78,6 +79,7 @@ paseo plugin install "$PWD/paseo/plugins/omp-usage"
 | 대상 | 방식 |
 | --- | --- |
 | `~/.omp/agent/config.yml` | 키 단위로 병합한다. 이 저장소에 없는 키는 그대로 둔다. 목록은 통째로 바꾼다. 파일이 바뀌면 다시 쓰므로 주석이 사라진다. |
+| `~/.omp/agent/mcp.json` | `mcpServers` 아래에 이미 있는 `ai-memory` 항목에만 `enabled: false`를 넣고, 다른 키는 그대로 옮긴다. 파일이나 항목이 없거나 이미 꺼져 있으면 아무것도 쓰지 않는다. |
 | `~/.omp/agent/extensions/model-harness.ts`, `~/.omp/agent/agents/reviewer-claude.md` | 교체한다. |
 | `~/.agents/model-harness.json`, `~/.agents/skills/omp-paseo-workbench/` | 교체한다. |
 | `~/.omp/agent/AGENTS.md` | `<!-- BEGIN omp-paseo-harness -->`와 `<!-- END … -->` 사이의 블록을 더하고, 다음 실행부터는 그 블록만 바꾼다. 블록 밖은 한 바이트도 바꾸지 않는다. 두 표시 줄은 예약되어 있어서, 다른 곳에 표시가 나오는 파일은 거부한다. |
@@ -85,7 +87,7 @@ paseo plugin install "$PWD/paseo/plugins/omp-usage"
 
 설치기는 `~/.omp/agent/APPEND_SYSTEM.md`에서 이전에 설치한 관리 블록을 제거하고, 남은 내용이 없으면 파일을 삭제한다.
 
-이미 있던 파일은 먼저 `~/.omp/config-backups/omp-paseo-harness-<시각>/`에 복사한다. 설치기는 OMP, Paseo, 플러그인을 설치하지 않고 어디에도 로그인하지 않는다. 데몬 비밀번호 해시가 들어 있는 `~/.paseo/config.json`은 읽고 다시 쓴다. 값은 그대로 옮기고, 파일과 백업은 원래 파일의 권한 비트를 유지한다. 다른 자격 증명 저장소는 읽지 않는다. 대상이 심볼릭 링크이거나, 하드 링크가 더 있거나, 올바른 UTF-8이 아니거나, 설치할 스킬 폴더나 그 아래 `references` 폴더가 심볼릭 링크이거나 폴더가 아니면 아무것도 쓰지 않고 멈춘다. 별도의 설치 제거 기능은 없다. 되돌리려면 있던 파일은 백업에서 복원하고, 설치기가 새로 만든 파일은 지운다.
+이미 있던 파일은 먼저 `~/.omp/config-backups/omp-paseo-harness-<시각>/`에 복사한다. 설치기는 OMP, Paseo, 플러그인을 설치하지 않고 어디에도 로그인하지 않는다. 데몬 비밀번호 해시가 들어 있는 `~/.paseo/config.json`은 읽고 다시 쓴다. 값은 그대로 옮기고, 파일과 백업은 원래 파일의 권한 비트를 유지한다. 다른 서버의 토큰이 들어 있을 수 있는 `~/.omp/agent/mcp.json`은 읽고, ai-memory 항목이 바뀔 때 같은 방식으로 다시 쓴다. 다른 자격 증명 저장소는 읽지 않는다. 대상이 심볼릭 링크이거나, 하드 링크가 더 있거나, 올바른 UTF-8이 아니거나, 설치할 스킬 폴더나 그 아래 `references` 폴더가 심볼릭 링크이거나 폴더가 아니면 아무것도 쓰지 않고 멈춘다. `mcp.json`에는 항목을 바꿔야 할 때만 이 검사를 적용한다. 별도의 설치 제거 기능은 없다. 되돌리려면 있던 파일은 백업에서 복원하고, 설치기가 새로 만든 파일은 지운다.
 
 ## 경로 한눈에 보기
 

@@ -50,6 +50,7 @@ Read this before `--apply`. The install changes how your agents behave, not only
 - **The OMP lead delegates through native subagents, even under Paseo.** For work with an open design, several subsystems or material risk, the lead plans, builds it itself or in native subagents as OMP's own delegation guidance directs, and has a reviewer check the diff read-only. Code and behavior changes get that check before the lead reports them done. The lead starts Paseo agents only when you ask.
 - **Paseo's own skills are optional.** If you install `paseo`, `paseo-advisor`, `paseo-committee` and `paseo-handoff` from the Paseo app, the `omp-paseo-workbench` skill installed here says how they combine with the delegation rule. See [Paseo's own skills](docs/paseo.md#paseos-own-skills).
 - **New OMP agents under Paseo get 22 fewer Paseo tools.** Schedules and heartbeats, workspace scripts, change-request watches, terminals and `archive_workspace` are switched off for the `omp` provider, which cut the first request by about 12% in one measurement. The list replaces a `disabledTools` list you already have; edit it in `paseo/config.json` before you install if you use any of these. See [Paseo tools switched off](docs/paseo.md#paseo-tools-switched-off-for-omp-agents).
+- **An ai-memory server registered with OMP is switched off.** If `~/.omp/agent/mcp.json` has an `ai-memory` entry, the installer sets its `enabled` to `false`; without that entry it does nothing. [ai-memory](https://github.com/akitaonrails/ai-memory)'s skills call its CLI, and in one measurement the MCP registration added 11,251 characters to every request. To keep it on, set `enabled` to `true` in `omp/mcp.json` before you install.
 - **Extended context is switched on.** OMP describes `extendedContext` as "Use larger context windows where supported; may incur premium pricing". If you pay per token, set it to `false` in `omp/config.yml` before you install. Deleting the line is not enough once it has been installed, because the merge keeps the value you already have.
 
 ## Install
@@ -78,6 +79,7 @@ paseo plugin install "$PWD/paseo/plugins/omp-usage"
 | Target | How |
 | --- | --- |
 | `~/.omp/agent/config.yml` | Merged key by key. Keys you have and this repository does not are kept. A list is replaced whole. When the file changes it is rewritten and loses its comments. |
+| `~/.omp/agent/mcp.json` | Only an existing `ai-memory` entry under `mcpServers` gets `enabled: false`, and every other key is carried over. Without the file or the entry, or when the entry is already off, nothing is written. |
 | `~/.omp/agent/extensions/model-harness.ts`, `~/.omp/agent/agents/reviewer-claude.md` | Replaced. |
 | `~/.agents/model-harness.json`, `~/.agents/skills/omp-paseo-workbench/` | Replaced. |
 | `~/.omp/agent/AGENTS.md` | A block between `<!-- BEGIN omp-paseo-harness -->` and `<!-- END … -->` is added, or replaced on a later run. Every byte outside the block is kept. The two marker lines are reserved: a file that mentions a marker anywhere else is refused. |
@@ -85,7 +87,7 @@ paseo plugin install "$PWD/paseo/plugins/omp-usage"
 
 The installer removes its earlier managed block from `~/.omp/agent/APPEND_SYSTEM.md` and deletes the file if nothing remains.
 
-Files that existed are copied to `~/.omp/config-backups/omp-paseo-harness-<time>/` first. The installer does not install OMP, Paseo or any plugin, and does not log in anywhere. It reads and rewrites `~/.paseo/config.json`, which holds the daemon's password hash: the value is carried over, and the file and its backup keep the file's permission bits. It reads no other credential store. The installer stops before writing if a target is a symbolic link, has a second hard link or is not valid UTF-8, or if the skill folder it installs or its `references` folder is a symbolic link or not a folder. There is no uninstall: restore the backup for the files that existed, and delete the files the installer created.
+Files that existed are copied to `~/.omp/config-backups/omp-paseo-harness-<time>/` first. The installer does not install OMP, Paseo or any plugin, and does not log in anywhere. It reads and rewrites `~/.paseo/config.json`, which holds the daemon's password hash: the value is carried over, and the file and its backup keep the file's permission bits. `~/.omp/agent/mcp.json`, which can hold tokens for other servers, is read and, when the ai-memory entry changes, rewritten the same way. It reads no other credential store. The installer stops before writing if a target is a symbolic link, has a second hard link or is not valid UTF-8, or if the skill folder it installs or its `references` folder is a symbolic link or not a folder; for `mcp.json` those checks apply only when the entry has to change. There is no uninstall: restore the backup for the files that existed, and delete the files the installer created.
 
 ## Routing at a glance
 
