@@ -116,6 +116,7 @@ test("an existing setup keeps everything the harness does not manage", async () 
         claude: { enabled: true },
         omp: { additionalModels: [{ id: "local/model", label: "Local", isDefault: true }] },
       },
+      skills: { selection: { mode: "all" } },
     },
   };
   const paseoPath = await put(home, ".paseo/config.json", localPaseo, 0o600);
@@ -155,6 +156,10 @@ test("an existing setup keeps everything the harness does not manage", async () 
     "anthropic/claude-fable-5-2",
   ]);
   expect(paseo.agents.providers.omp.additionalModels[0]).toEqual({ id: "local/model", label: "Local" });
+  // The user's skill selection is replaced by the four skills this setup uses.
+  expect(paseo.agents.skills).toEqual({
+    selection: { mode: "custom", skills: ["paseo", "paseo-advisor", "paseo-committee", "paseo-handoff"] },
+  });
   expect((await stat(paseoPath)).mode & 0o777).toBe(0o600);
 
   const backupRoot = join(home, ".omp/config-backups");

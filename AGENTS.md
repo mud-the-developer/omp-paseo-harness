@@ -40,7 +40,8 @@ Set it up only when the user asks for it. [docs/gemini-acp.md](docs/gemini-acp.m
 - Do not read, copy or print credential stores: `~/.omp/agent/agent.db`, anything under `~/.gemini` or `~/.claude`. `~/.paseo/config.json` holds a password hash; change it through the installer or with `jq`, and never print it whole.
 - Do not restart the Paseo daemon while agents are running unless the user says so. `paseo reload` applies profiles, providers and plugins.
 - Keep the delegation rule in `AGENTS.md`, not Paseo's `daemon.appendSystemPrompt`. Paseo passes that value to OMP as `--append-system-prompt`, which replaces any global `APPEND_SYSTEM.md` the user has. This harness does not install that file. See [docs/paseo.md](docs/paseo.md#the-delegation-rule).
-- Do not copy Paseo's bundled skills into a skills folder by hand. The user picks them in the Paseo app. See [docs/paseo.md](docs/paseo.md#paseos-own-skills).
+- Do not copy Paseo's bundled skills into a skills folder by hand. The installer records which four are selected; the user installs them from the Paseo app. See [docs/paseo.md](docs/paseo.md#paseos-own-skills).
+- Do not install ai-memory or a Paseo plugin for the user unasked, and do not copy their generated files from another machine. [docs/ai-memory.md](docs/ai-memory.md) and [docs/paseo.md](docs/paseo.md#community-plugins-next-to-this-setup) describe how each is added through its own installer.
 - Do not disable a provider, delete a login or remove a user's own profile as a side effect of installing.
 
 ## Changing this repository

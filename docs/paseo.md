@@ -11,6 +11,7 @@
 | `agents.providers.omp.enabled` | `true` | The OMP provider is off by default. |
 | `agents.providers.omp.additionalModels` | Fable 5.2 as `isDefault`, thinking `medium` | An OMP agent created without a model started on the first model of the list, not on OMP's default role. `paseo provider models omp` reports `medium` as the default, but an agent created with `paseo run` and no thinking value still started at `high`, OMP's own default level. |
 | `agents.providers.omp.paseoTools.disabledTools` | 22 tool IDs | Removes Paseo tools the lead does not need from new OMP agents. See [below](#paseo-tools-switched-off-for-omp-agents). |
+| `agents.skills.selection` | `custom`: `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff` | Records which of Paseo's bundled skills this setup uses. It replaces a selection you have and copies no skill. See [Installing the skills](#installing-the-skills). |
 | `daemon.mcp.injectIntoAgents` | `true` | Gives agents the Paseo tools (`list_profiles`, `create_agent`, …). Off by default. |
 | `daemon.agentProfiles` | Six profiles | See below. |
 | `pluginsEnabled` | `true` | Needed for the usage plugin. |
@@ -78,9 +79,11 @@ Paseo bundles six skills, and the [`omp-paseo-workbench` skill](../omp/skills/om
 
 ### Installing the skills
 
-The installer here does not install them. *From source:* the Paseo app's settings have a **Paseo skills** entry where you choose them. On the workstation this comes from, the request that entry sends to the daemon was sent from a script, because the screen was not at hand. The daemon copies the chosen skills to `~/.agents/skills`, `~/.claude/skills` and `~/.gemini/config/skills`, and stores the choice in `agents.skills.selection`. OMP reads `~/.agents/skills` by default: `omp skill list` showed each skill once. In the Paseo composer a skill is also a command, for example `/skill:paseo-committee <problem>`.
+The installer here writes the selection of these four to `agents.skills.selection` and copies no skill. *From source:* the Paseo app's settings have a **Paseo skills** entry where you choose and install them. On the workstation this comes from, the request that entry sends to the daemon was sent from a script, because the screen was not at hand. The daemon copies the chosen skills to `~/.agents/skills`, `~/.claude/skills` and `~/.gemini/config/skills`, and stores the choice in `agents.skills.selection`. OMP reads `~/.agents/skills` by default: `omp skill list` showed each skill once. In the Paseo composer a skill is also a command, for example `/skill:paseo-committee <problem>`.
 
-Do not copy the skill folders by hand. *From source:* with the default selection, which is all skills, a daemon that finds the folders of some bundled skills but not all treats the install as drifted and adds the rest on its next start.
+*From source, not run:* writing the selection into the configuration file does not install anything by itself. The daemon copies skills when it gets that request from the app, and at its start when at least one Paseo skill is already installed and the installed set differs from the selection. That start-up pass adds missing skills and never deletes one; removing a skill you no longer select waits for your confirmation in the app. On a machine with no Paseo skill installed, open the **Paseo skills** entry once and install from there.
+
+Do not copy the skill folders by hand. *From source:* a daemon that finds the folders of some selected skills but not all treats the install as drifted and adds the rest on its next start.
 
 ### Where the skills and the delegation rule overlap
 
@@ -187,3 +190,17 @@ Eight plugins from the [Paseo plugin registry](https://plugins.paseo.sh/index.js
 - Each plugin runs in its own node process. The eight took 74 to 126 MB of proportional memory each, 754 MB together, and no measurable CPU when idle except `omercnet/omp` at 0.3% while the app was open.
 
 Checked with `paseo plugin ls`, the plugin logs, each plugin's RPC and throwaway `omp` agents: `/btw`, `/side` and their follow-ups, approval prompts in a side thread, a plugin reload, a profile set for side threads, every role switch, ranked and regex history search, restoring an archived agent, the read-only calls of `omercnet/omp`, a push for a finished turn and for a permission request, and none with the plugin switched off. `/fork` was run by calling the plugin's registered handler, and from the app's composer by hand. The app's screens and phone delivery were checked by eye, except the two profile fields added to sidechat's settings. Not checked: the automatic cleanup, the buttons of `omercnet/omp` that change the global configuration, the binary or the logins, and behavior after a daemon restart.
+
+### Plugin settings on the source workstation
+
+This repository installs no plugin and writes no plugin setting. Install a plugin with `paseo plugin install <registry id>` after reading its source, and change its settings on its own screen in the Paseo app. *From source:* the daemon stores what that screen saves in `~/.paseo/plugin-settings/<plugin id>/`, one JSON file per group of settings with a schema `version` and the `values`. It does not tell a running plugin about a file edited by hand, so if you write the file directly, run `paseo plugin reload <plugin id>` afterwards, and do not write a file whose `version` differs from the one the plugin saves.
+
+These are the settings that differ from each plugin's defaults on the workstation this comes from:
+
+| Plugin | Setting on its screen | Value | Why |
+| --- | --- | --- | --- |
+| `moyf/sidechat` | Profile for /btw threads, Profile for /side threads | `quick` | A new side thread starts on Haiku at `low` instead of the main session's model. The two fields exist only with the fourth local patch in the table above. |
+| `moyf/sidechat` | Auto-archive idle threads, Idle archive after (minutes) | On, `1` | A thread reads the main session's recent messages once, when it starts, and a follow-up in the same thread gets none (*from source*). Archiving an idle thread after a minute makes the next question start a new thread with the current context, at the price of a new session each time. Set on the day this was written; a thread being archived this way has not been observed yet. |
+| `omercnet/omp` | Composer buttons | Memory off; MCP, Hub and Quota on | The Memory button shows OMP's own memory store, which that workstation does not use. |
+
+`sm1ee/session-janitor` keeps its automatic cleanup off, which is its default. The other plugins run with their defaults.
