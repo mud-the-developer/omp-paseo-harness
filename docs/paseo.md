@@ -81,7 +81,7 @@ Paseo bundles six skills, and the [`omp-paseo-workbench` skill](../omp/skills/om
 
 The installer here writes the selection of these four to `agents.skills.selection` and copies no skill. *From source:* the Paseo app's settings have a **Paseo skills** entry where you choose and install them. On the workstation this comes from, the request that entry sends to the daemon was sent from a script, because the screen was not at hand. The daemon copies the chosen skills to `~/.agents/skills`, `~/.claude/skills` and `~/.gemini/config/skills`, and stores the choice in `agents.skills.selection`. OMP reads `~/.agents/skills` by default: `omp skill list` showed each skill once. In the Paseo composer a skill is also a command, for example `/skill:paseo-committee <problem>`.
 
-*From source, not run:* writing the selection into the configuration file does not install anything by itself. The daemon copies skills when it gets that request from the app, and at its start when at least one Paseo skill is already installed and the installed set differs from the selection. That start-up pass adds missing skills and never deletes one; removing a skill you no longer select waits for your confirmation in the app. On a machine with no Paseo skill installed, open the **Paseo skills** entry once and install from there.
+*From source, not run:* writing the selection into the configuration file does not install anything by itself. The daemon copies skills when it gets that request from the app, and at its start when at least one Paseo skill is already installed and the installed set differs from the selection. Removing a skill you no longer select waits for your confirmation in the app. Two things happen without that confirmation. Inside a skill it manages, the daemon overwrites files that differ from the version it ships and deletes files it shipped earlier that you have not edited, so keep your own changes out of those folders. And of a copy it once installed in the older location `~/.codex/skills`, it deletes the files you have not edited, and the folder once it is empty. On a machine with no Paseo skill installed, open the **Paseo skills** entry once and install from there.
 
 Do not copy the skill folders by hand. *From source:* a daemon that finds the folders of some selected skills but not all treats the install as drifted and adds the rest on its next start.
 
@@ -135,11 +135,11 @@ The daemon passes its own environment to the agents it starts. Started from a te
 
 ```ini
 [Service]
-ExecStart=/usr/bin/zsh -lc 'export PATH=%h/.npm-global/bin:%h/.bun/bin:$$PATH; exec paseo daemon run'
+ExecStart=/usr/bin/zsh -lc 'export PATH=%h/.npm-global/bin:%h/.bun/bin:%h/.local/bin:$$PATH; exec paseo daemon run'
 Restart=on-failure
 ```
 
-Adjust the shell and the paths. Writing a fixed `PATH` instead of starting a login shell hid tools such as `rust-analyzer` from the agents.
+Adjust the shell and the paths. The three directories are where `paseo`, `omp` and tools such as ai-memory were installed; `~/.local/bin` was added to this line later, and the daemon the checks on this page ran under got that directory from a login file. Writing a fixed `PATH` instead of starting a login shell hid tools such as `rust-analyzer` from the agents.
 
 ## Usage plugin
 

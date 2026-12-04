@@ -18,6 +18,8 @@ ai-memory install-hooks --agent omp --apply --project-strategy repo-root
 - The extension is what records sessions. It sends OMP's session events to the server over HTTP and does not need the MCP entry.
 - `--project-strategy repo-root` files a subfolder or a Git worktree under the project of its main checkout. Paseo creates worktree workspaces, and with this strategy an agent in the main checkout and one in a Paseo worktree were recorded under the same project.
 - In a throwaway home directory, `ai-memory uninstall --apply` removed the extension, the MCP entry and the six skills, and kept the data folder.
+- The first line installs whatever release is the latest; that was 3.6.7 here. *From the install script, not run in this form:* to get a fixed release, download the script of that release and name the version, `curl -fsSL https://github.com/akitaonrails/ai-memory/releases/download/v3.6.7/install.sh | AI_MEMORY_VERSION=3.6.7 sh`.
+- The installer links the `ai-memory` command into `~/.local/bin`. Agents call that command, so the directory has to be on the `PATH` of whatever starts them, including a Paseo daemon that runs as a service ([Running the daemon as a service](paseo.md#running-the-daemon-as-a-service)).
 
 ## Settings changed after setup
 
@@ -31,6 +33,8 @@ create_on_session_end = false
 [profile]
 enabled = false
 ```
+
+Restart the server after you edit the file, with `systemctl --user restart ai-memory.service` on Linux. *From source:* the server reads these values once, when it starts. On the workstation the service was started after the last edit.
 
 - **Handoffs are left only on request.** Paseo keeps several long-lived agents in one project. With the defaults, the next agent to start claims a handoff that was meant for another agent, and a handoff is created every time Paseo closes an agent's process. With both values off, an agent leaves a handoff when you ask it to: one agent left one with `memory_handoff_begin`, and the next agent got it as a notice at its start and accepted it with `memory_handoff_accept`.
 - **The project profile is off.** OMP records each native subagent as a session of its own, with the brief the lead wrote as that session's user prompt. All four preferences the profile picked were sentences from such briefs. ai-memory's documentation offers `harvest_prompts = "interactive"` for this, together with `AI_MEMORY_SESSION_ORIGIN=automation` on automated sessions, but that variable cannot be given to OMP's subagents or to Paseo-created agents alone.
