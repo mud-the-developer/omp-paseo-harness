@@ -50,7 +50,7 @@ flowchart LR
 - **Paseo에서도 OMP 리드는 OMP 자체 서브에이전트에 위임한다.** 설계가 열려 있거나 여러 하위 시스템에 걸치거나 위험이 큰 작업은 리드가 계획하고, OMP 기본 위임 안내에 따라 직접 구현하거나 서브에이전트에 맡기며, 리뷰어가 변경분을 읽기 전용으로 확인한다. 코드나 동작을 바꾸면 완료로 보고하기 전에 이 확인을 거친다. Paseo 에이전트는 사용자가 요청할 때만 띄운다.
 - **Paseo 자체 스킬은 선택이다.** Paseo 앱에서 `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff`를 설치하면, 여기서 설치하는 `omp-paseo-workbench` 스킬이 이 스킬들과 위임 규칙을 어떻게 함께 쓸지 정한다. [Paseo 자체 스킬](docs/paseo.md#paseos-own-skills)에 적었다.
 - **Paseo에서 새로 띄우는 OMP 에이전트는 Paseo 도구 22개를 받지 않는다.** `omp` 공급자에서 일정과 heartbeat, 워크스페이스 스크립트, 변경 요청 구독, 터미널, `archive_workspace`를 끈다. 한 번 잰 결과 첫 요청이 약 12% 줄었다. 이 목록은 이미 있는 `disabledTools` 목록을 통째로 바꾼다. 이 가운데 쓰는 도구가 있으면 설치하기 전에 `paseo/config.json`에서 고친다. [꺼 둔 Paseo 도구](docs/paseo.md#paseo-tools-switched-off-for-omp-agents)에 적었다.
-- **OMP에 등록된 ai-memory 서버를 끈다.** `~/.omp/agent/mcp.json`에 `ai-memory` 항목이 있으면 설치기가 그 `enabled`를 `false`로 바꾼다. 항목이 없으면 아무것도 하지 않는다. [ai-memory](https://github.com/akitaonrails/ai-memory)의 스킬은 CLI를 부르고, 한 번 잰 결과 MCP 등록은 요청마다 11,251자를 더했다. 켜 두려면 설치하기 전에 `omp/mcp.json`에서 `enabled`를 `true`로 바꾼다.
+- **OMP에 등록된 ai-memory 서버를 끈다.** `~/.omp/agent/mcp.json`에 `ai-memory` 항목이 있으면 설치기가 그 `enabled`를 `false`로 바꾼다. 항목이 없으면 아무것도 하지 않는다. [ai-memory](https://github.com/akitaonrails/ai-memory)의 스킬은 CLI를 부르고, 한 번 잰 결과 MCP 등록은 요청마다 11,251자를 더했다. 설치기는 항목만 보고, 그 스킬이나 CLI가 설치되어 있는지는 확인하지 않는다. MCP 서버로만 ai-memory를 쓰고 있다면 설치하기 전에 `omp/mcp.json`에서 `enabled`를 `true`로 바꿔 켜 둔다.
 - **확장 컨텍스트가 켜진다.** OMP는 `extendedContext`를 "Use larger context windows where supported; may incur premium pricing"이라고 설명한다. 토큰 단위로 과금되는 경로를 쓰면 설치하기 전에 `omp/config.yml`에서 `false`로 바꾼다. 한 번 설치한 뒤에는 줄을 지우는 것으로는 부족하다. 병합이 이미 있는 값을 그대로 두기 때문이다.
 
 ## 설치
