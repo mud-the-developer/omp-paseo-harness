@@ -13,7 +13,7 @@ The configuration names two Gemini models, `antigravity-acp-provider/gemini-4-ne
 
 | Piece | Value |
 | --- | --- |
-| Extension | [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider) 0.3.5 (MIT). Needs Node.js 22.19 or later. |
+| Extension | [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider) 0.3.7 (MIT). Needs Node.js 22.19 or later. |
 | CLI | Google's `agy`, 1.5.3 or later, on the `PATH` of whatever starts OMP |
 | Model names | `antigravity-acp-provider/<model>`. Not the built-in `antigravity-cli/*`. |
 | Used by | Second candidate in OMP's `review` and `review_claude` roles; starting model for the opt-in Paseo profiles `review` and `routine-review`; final fallback in several chains |
@@ -31,7 +31,7 @@ The configuration names two Gemini models, `antigravity-acp-provider/gemini-4-ne
 2. **Add the extension** to `~/.omp/plugins/package.json`, keeping what is there:
 
    ```json
-   { "dependencies": { "omp-antigravity-acp-provider": "0.3.5" } }
+   { "dependencies": { "omp-antigravity-acp-provider": "0.3.7" } }
    ```
 
    Then install with OMP closed. An agent that runs inside OMP cannot do this part; it hands the command to the user:
@@ -46,7 +46,7 @@ The configuration names two Gemini models, `antigravity-acp-provider/gemini-4-ne
    { "runtimeSource": "cli", "permissions": "yolo" }
    ```
 
-4. **Log in.** This is interactive and yours to do. We ran it only with the patch described under the steps, so treat the sequence as unverified on an unmodified 0.3.5.
+4. **Log in.** This is interactive and yours to do. We ran it only with the patch described under the steps, so treat the sequence as unverified on an unmodified extension.
 
    ```sh
    agy acp --login
@@ -57,15 +57,15 @@ The configuration names two Gemini models, `antigravity-acp-provider/gemini-4-ne
 
 5. **Verify.** `/antigravity-acp account` must report an OAuth login under `ACP authentication`. `Login: ready` alone does not prove it. Then run `/antigravity-acp refresh`, pick a model in `/model`, send one prompt, and check that `omp usage` lists the Antigravity quota.
 
-**Headless machines.** Step 4 was done on the source workstation over SSH with a local patch to the extension that links an existing `agy` login without opening a browser. That patch is not part of this repository. The unpatched login flow of 0.3.5 was not run by us; follow the extension's README for it.
+**Headless machines.** Step 4 was done on the source workstation over SSH with a local patch to the extension that links an existing `agy` login without opening a browser. That patch is not part of this repository. The unpatched login flow was not run by us, on 0.3.5 or 0.3.7; follow the extension's README for it.
 
 ## Behavior to expect
 
-- **A used-up quota does not fail.** `agy` answers `⚠ Individual quota reached` as normal text and extension 0.3.5 does not classify it as an error. Only `retry.usageAwareFallback` moves the session on, and only between requests: a request that runs out midway ends with that line.
+- **A used-up quota does not fail.** `agy` answers `⚠ Individual quota reached` as normal text and extension 0.3.5 did not classify it as an error. *From source:* 0.3.7 recognizes a fixed list of `agy`'s `⚠` lines as failures, and this one is not on it. Only `retry.usageAwareFallback` moves the session on, and only between requests: a request that runs out midway ends with that line.
 - **It is slow.** A short review took 25 to 72 seconds.
 - **No `tool_choice`, no response format.** The ACP bridge cannot set them, which is why these models are never the first candidate of a role that needs structured output.
-- **A Gemini lead cannot start Paseo agents.** The extension drops tools whose schema uses `propertyNames`, including `create_agent`.
+- **A Gemini lead cannot start Paseo agents.** The extension drops tools whose schema uses `propertyNames`, including `create_agent`. This was seen with 0.3.5; *from source*, 0.3.7 still rejects a tool whose schema has a validation keyword it does not know, and `propertyNames` is one.
 - **Keep it out of the `advisor` role.** See [the Advisor](routing.md#the-advisor).
 - **Hydrogen is untested.** It was added after the Gemini quota was gone and has not answered a request here.
 
-Checked with OMP 19.2.1, `agy` 1.5.22 and extension 0.3.5 on Linux: one model response over a login that had been linked earlier. When you change a version, read the extension's release notes and verify again.
+Checked with OMP 19.2.1, `agy` 1.5.22 and extension 0.3.5 on Linux: one model response over a login that had been linked earlier. With OMP 19.4.3, an unmodified 0.3.7 installed by steps 2 and 3 into a scratch home that held this repository's configuration loaded and registered `/antigravity-acp`. On the source workstation, the locally patched 0.3.7 with `agy` 1.5.24 reported the Gemini quota to `omp usage`. No model has answered through 0.3.7 here yet: the weekly Gemini quota was 98% used, so OMP's usage reserve sent the test prompt to the next candidate. When you change a version, read the extension's release notes and verify again.

@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Routing](routing.md) · [Model harness](model-harness.md) · [Gemini route](gemini-acp.md)
 
-[Paseo](https://github.com/getpaseo/paseo) starts the agent CLIs that are already installed, so an OMP agent in Paseo uses the OMP configuration and logins as they are. This page covers what [`paseo/config.json`](../paseo/config.json) adds and what was learned getting it to work on Paseo 0.18.2.
+[Paseo](https://github.com/getpaseo/paseo) starts the agent CLIs that are already installed, so an OMP agent in Paseo uses the OMP configuration and logins as they are. This page covers what [`paseo/config.json`](../paseo/config.json) adds and what was learned getting it to work on Paseo 0.18.2. Where Paseo 0.19.1 was checked as well, the page says so.
 
 ## What gets merged into `~/.paseo/config.json`
 
@@ -141,12 +141,25 @@ Restart=on-failure
 
 Adjust the shell and the paths. The three directories are where `paseo`, `omp` and tools such as ai-memory were installed; `~/.local/bin` was added to this line later, and the daemon the checks on this page ran under got that directory from a login file. Writing a fixed `PATH` instead of starting a login shell hid tools such as `rust-analyzer` from the agents.
 
+## Downloading files on an iPhone
+
+iOS blocks downloads over plain `http://`, so the iPhone app's Files → Download works only through Paseo's relay or over TLS. The daemon itself has no TLS. On a Tailscale network, `tailscale serve` can put HTTPS with a Tailscale certificate in front of it, reachable from your tailnet only:
+
+```sh
+tailscale serve --bg --https=443 http://127.0.0.1:6767
+tailscale serve --https=443 off                  # to remove it
+```
+
+Add the machine's MagicDNS name to `daemon.hostnames` in `~/.paseo/config.json`; the daemon answered 403 to a host name it did not list. In the app, choose **Add host → Direct connection**, enter the MagicDNS name, port `443` and the daemon password if you set one, and turn **Use SSL** on. Tailscale keeps the setting, not this repository.
+
+Checked on Paseo 0.18.2: `https://<name>/api/health` answered 200 with a valid certificate, and `paseo --host wss://<name>:443 ls` reached the daemon and stopped at its password check. After moving to 0.19.1, the health check answered 200 again. A download on the phone was not checked.
+
 ## Usage plugin
 
 [`paseo/plugins/omp-usage`](../paseo/plugins/omp-usage/) adds two sources to Paseo's usage list by running `omp usage --json`:
 
 - **Codex (OMP)**: one row per Codex login. Paseo's own Codex source groups logins by ChatGPT account ID, so logins that share an account ID share a row, and it shows nothing for an OMP agent because it looks for `openai/` model IDs while OMP's start with `openai-codex/`.
-- **Antigravity (OMP)**: the Gemini quota, which Paseo 0.18.2 does not list at all.
+- **Antigravity (OMP)**: the Gemini quota, which Paseo 0.18.2 does not list at all. Paseo 0.19.1's changelog adds Antigravity quota to the usage list; with Paseo's own `antigravity` provider switched off, `paseo usage --refresh` on 0.19.1 showed no Antigravity row besides this plugin's.
 
 ```sh
 paseo reload                                   # after pluginsEnabled is set
@@ -161,7 +174,7 @@ paseo usage --refresh
 - The Antigravity row has no account name, because `omp usage --json` reports no email for that login.
 - The row icons are copies of the ones Paseo ships, under its [Apache-2.0 license](../paseo/plugins/omp-usage/icons/LICENSE.paseo.txt).
 
-Checked with `paseo usage` and `paseo usage --agent`. Not checked: the app's screen, and behavior after a daemon restart. The tests cover the quota reshaping in `server/quota-windows.mjs`; `index.server.ts` needs the Paseo SDK and is not loaded by them.
+Checked with `paseo usage` and `paseo usage --agent`. On Paseo 0.19.1 the plugin loaded in a scratch home without logins; its rows were not checked there. Not checked: the app's screen, and behavior after a daemon restart. The tests cover the quota reshaping in `server/quota-windows.mjs`; `index.server.ts` needs the Paseo SDK and is not loaded by them.
 
 ## Community plugins next to this setup
 
@@ -175,6 +188,8 @@ Eight plugins from the [Paseo plugin registry](https://plugins.paseo.sh/index.js
 | `moyf/sidechat` | Loads and answers, with four local patches. `/btw` promises an advice-only thread, but it looks for a session mode named like `plan` or `read`. The `omp` provider has `full`, `write` and `ask`, so the thread started in `full`, where tools run without asking; the patch passes `ask` for `omp`, where reads stay free and write and exec tools need approval. After a plugin reload, a first `/btw` sent before the panel was opened archived every saved thread; the patch loads saved threads first. A follow-up that stopped at an approval prompt left the request pending on a thread that stayed open; the patch denies it. The fourth patch adds two settings that name a Paseo agent profile for new `/btw` and `/side` threads. |
 | `sm1ee/session-janitor` | Loads in preview. Its automatic cleanup deletes sessions for good and was left off. Deleting one agent by hand removed Paseo's record of it and left the OMP session file. |
 | `geoqiao/math-renderer`, `tomgrin10/vitals` | Load. The vitals agent tool is attached only for the `claude` and `codex` providers, so `omp` agents do not get it. |
+
+On Paseo 0.19.1 with OMP 19.4.3, all eight were installed again from the registry, unpatched, into a scratch home that held this repository's configuration. `panrafal/agents-history` and `opennavo/phone-notify` still stopped with the same `@getpaseo/client` error, and the other six loaded. The registry served `moyf/sidechat` at `e1ce602`, three commits behind its repository. On the source workstation, the patched agents-history and the four sidechat patches, carried onto sidechat's `7b1842f`, load on 0.19.1. The behavior in the table was not rerun on 0.19.1.
 
 - No plugin registers a usage source, and the rows of `paseo usage` did not change.
 - `opennavo/phone-notify` posts to Expo itself at every turn end, failure and permission request of a top-level agent. It does not check whether a client is in focus or the app's per-plugin mute, and Paseo's own push covers the same turns. A lead that delegates ends a turn when it starts an agent and again when the result arrives, so one staged task ends the lead's turn four times or more, and each end is a push. In one day the plugin sent 131 pushes and Paseo's own notifications 62; neither sent one for a sub-agent's turn. It was removed on the workstation this comes from.
