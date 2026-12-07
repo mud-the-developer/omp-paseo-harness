@@ -45,7 +45,7 @@ The [global instructions](../omp/instructions/AGENTS.md) default to OMP's native
 
 **Paseo agents are on request only.** Choose a profile as above and prefix the brief with `WORKBENCH_WORKER` unless it is a handoff. Workers do only their slice and report back; they do not start agents or interview the user. Create the agent in the lead's workspace by default, and keep one writer per checkout. For another directory, reuse a matching workspace, including background workspaces. Create a workspace only when none matches or for concurrent writers; use a background workspace unless the user wants to watch. Never archive a workspace: archiving the last active workspace of a Paseo-owned worktree force-removes the worktree.
 
-When the next step depends on a Paseo agent, end the turn with one line saying what is pending. The result arrives as a new message after the turn ends. The default **Collapse turns** view keeps only the last reply of a finished turn, so send one completion report and give the full updated report if replying again in that turn.
+When the next step depends on a Paseo agent, end the turn with one line saying what is pending. The result arrives as a new message after the turn ends. The default **Collapse turns** view keeps only the last reply of a finished turn, so the pending line carries no partial results, and the global instructions ask for the full updated report whenever a turn is answered a second time, after a completion report or an Advisor note.
 
 **Keep the rule in `AGENTS.md`, not `daemon.appendSystemPrompt`.** Paseo passes that value as OMP's `--append-system-prompt`, which replaces the global `APPEND_SYSTEM.md` if you have one. The harness does not install that file.
 

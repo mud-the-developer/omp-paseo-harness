@@ -93,6 +93,7 @@ A second model is attached to every main session. It reads the lead's transcript
 - **It is read-only and on main sessions only.** Subagents do not get one.
 - **Do not put an Antigravity model in the `advisor` role.** With its quota gone, the Advisor received the quota line, gave no advice, and the lead saw no failure. This configuration does not rule that out entirely. *From source:* the Advisor follows the fallback chains too, and a model key wins over a role key, so when Astra and Opus 5.5 both fail it reaches Neon at the end of the Astra chain.
 - **Advice is not an instruction.** An agent whose system prompt said "fix only the first bug" declined a `blocker` about the second bug and reported it instead.
+- **If you reply after advice, give the whole report.** The woken lead answers in the same turn as its first answer, and Paseo's default Collapse turns view keeps only the last reply of a finished turn. The global instructions therefore ask for the full updated report whenever a turn is answered a second time. Before that sentence was there, the lead answered a `concern` with the correction alone. *From source:* no Advisor setting holds the first answer back until the review is in.
 
 Turn it off with `advisor.enabled: false`, or for one session with `/advisor`.
 
