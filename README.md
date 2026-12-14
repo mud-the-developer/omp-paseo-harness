@@ -11,7 +11,7 @@ This is a portable setup for [Oh My Pi (OMP)](https://omp.sh) and [Paseo](https:
 
 | Task | OMP role | Paseo profile | First choice |
 | --- | --- | --- | --- |
-| Lead and plan | `default`, `plan` | `plan` | Opus 5.5 high |
+| Lead and plan | `default`, `plan` | `plan` | Opus 5.5 medium |
 | Hard reasoning | `slow` | — | Astra xhigh |
 | Implementation | `task` | `build` | Astra medium |
 | Short lookups | `smol` | `quick` | Astra low |
@@ -37,7 +37,7 @@ Automatic delegation stays in OMP. The lead starts a Paseo agent only on request
 
 Read this before `--apply`. The install changes how your agents behave, not only which files exist.
 
-- **Opus 5.5 high becomes the default.** An explicit model choice still wins. The installer does not check your logins.
+- **Opus 5.5 medium becomes the default.** An explicit model choice still wins. The installer does not check your logins.
 - **The automatic Advisor is off.** Carbon is not a substitute for review or for spent quota. It shares Gemini capacity with Neon.
 - **Your agents get an approval policy.** The instruction block lets an agent go ahead with commits, local installs and config edits that the request covers, and delegate without asking. It requires your approval for destructive actions, for exposing, copying or committing credentials, for API or compute charges outside a subscription, and for publishing outside the machine such as a push or a deploy. Read [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md), and edit it first if your own rules differ.
 - **Staged work gets two independent checks:** a plan review before editing and a final diff review. This applies to open design, multiple subsystems or material risk. Only the narrow mirroring exception in the skill can waive the plan check. For other work, the lead verifies directly and reviews only on request.

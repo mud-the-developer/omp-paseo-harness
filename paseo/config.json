@@ -62,8 +62,8 @@
             "thinkingOptions": [
               { "id": "auto", "label": "Auto" },
               { "id": "low", "label": "Low" },
-              { "id": "medium", "label": "Medium" },
-              { "id": "high", "label": "High", "isDefault": true },
+              { "id": "medium", "label": "Medium", "isDefault": true },
+              { "id": "high", "label": "High" },
               { "id": "xhigh", "label": "XHigh" },
               { "id": "max", "label": "Max" }
             ]

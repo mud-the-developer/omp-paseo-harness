@@ -9,7 +9,7 @@
 | Key | Value | Why |
 | --- | --- | --- |
 | `agents.providers.omp.enabled` | `true` | The OMP provider is off by default. |
-| `agents.providers.omp.additionalModels` | Opus 5.5 high by default | Both ordinary and lead menus take the configured OMP default and thinking level. |
+| `agents.providers.omp.additionalModels` | Opus 5.5 medium by default | Both ordinary and lead menus take the configured OMP default and thinking level. |
 | `agents.providers.omp.paseoTools.disabledTools` | Ordinary sessions cannot manage agents | An explicit lead has a separate list. Existing restrictions are kept. |
 | `agents.providers.omp-review` | Isolated OMP launcher | No Paseo tools, model fallback, context promotion or project tool discovery. |
 | `agents.skills.selection` | `custom`: `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff` | Records which of Paseo's bundled skills this setup uses. It replaces a selection you have and copies no skill. See [Installing the skills](#installing-the-skills). |
@@ -23,7 +23,7 @@ Paseo writes this file itself, so the installer merges into it and does not repl
 
 | Profile | Model | Thinking | Notes the lead reads |
 | --- | --- | --- | --- |
-| `plan` | Opus 5.5 | high | Coordination via `omp-lead` |
+| `plan` | Opus 5.5 | medium | Coordination via `omp-lead` |
 | `plan-review` | Opus 5.5 | high | Independent review for GPT or Gemini plans; also GPT diffs if Neon is unavailable |
 | `build` | Astra 6.3 | medium | Bounded implementation |
 | `review` | Gemini 4 Neon | high | Claude plans and GPT or Claude diffs, including quick checks on request |

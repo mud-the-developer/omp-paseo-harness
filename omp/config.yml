@@ -3,7 +3,7 @@
 # Paseo profiles are rendered from these roles before installation.
 
 modelRoles:
-  default: "anthropic/claude-opus-5-5:high, openai-codex/gpt-6.3-astra:high, antigravity-acp-provider/gemini-4-neon:high"
+  default: "anthropic/claude-opus-5-5:medium, openai-codex/gpt-6.3-astra:high, antigravity-acp-provider/gemini-4-neon:high"
   slow: "openai-codex/gpt-6.3-astra:xhigh, anthropic/claude-opus-5-5:xhigh, antigravity-acp-provider/gemini-4-neon:xhigh"
   plan: "@default"
   task: "openai-codex/gpt-6.3-astra:medium, anthropic/claude-opus-5-5:medium, antigravity-acp-provider/gemini-4-neon:medium"

@@ -18,7 +18,7 @@ Humans start at [README.md](README.md). This file is for an agent that was asked
    Expect `anthropic`, `openai-codex` and `antigravity-acp-provider`. A missing one means [adapting](#adapting) first.
 3. Run `bun scripts/install.mjs` and show the user the plan. Run it with `--apply` only when they asked for the install. It backs up every file it changes and prints where.
 4. Run `bun scripts/install.mjs --audit`. Tell the user to restart OMP. For Paseo, run `paseo reload`. Install the usage plugin only if requested.
-5. Verify that `paseo provider models omp` offers Opus 5.5 high by default. Check the actual model of a new session, not just a profile name. Do not use a paid model call just to check the configuration.
+5. Verify that `paseo provider models omp` offers Opus 5.5 medium by default. Check the actual model of a new session, not just a profile name. Do not use a paid model call just to check the configuration.
 
 To rehearse, install into a scratch directory with `--home <dir>`.
 

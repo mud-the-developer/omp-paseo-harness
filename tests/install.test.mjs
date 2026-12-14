@@ -150,7 +150,7 @@ test("an existing setup keeps everything the harness does not manage", async () 
   ]);
   // A profile with a managed id is replaced whole, so the old mode does not linger.
   expect(paseo.daemon.agentProfiles[0]).toMatchObject({
-    id: "plan", provider: "omp-lead", model: "anthropic/claude-opus-5-5", thinkingOptionId: "high",
+    id: "plan", provider: "omp-lead", model: "anthropic/claude-opus-5-5", thinkingOptionId: "medium",
   });
   expect(paseo.daemon.agentProfiles[0]).not.toHaveProperty("modeId");
   expect(paseo.daemon.agentProfiles[1]).toEqual(localPaseo.daemon.agentProfiles[1]);
