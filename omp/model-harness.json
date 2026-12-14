@@ -8,11 +8,18 @@
         "models": ["gpt-6.3-astra"]
       },
       "sources": [
-        "https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices"
+        "https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices",
+        "https://deploymentsafety.openai.com/gpt-6-3-astra",
+        "https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json",
+        "OMP 19.4.8 src/tools/eval.ts (eval.autoBackground.enabled)",
+        "local session telemetry"
       ],
       "heading": "GPT Astra",
       "rules": [
-        "If blocked, try another authorized method. Preserve the goal, verify and name remaining blockers."
+        "If blocked, try another authorized method. Preserve the goal, verify and name remaining blockers.",
+        "In the final answer, state flaws, anything skipped or unfinished, and choices made without the user's guidance (changed method, scope or goal), even if already mentioned mid-run.",
+        "A question or doubt about your work is not proof it is wrong. Judge it on the merits: defend what holds, investigate if unsure, and if wrong name the specific mistake and correct it. No reflexive agreement, excess apology or blanket self-criticism.",
+        "Never wait inside `eval` (no `tool.wait`, sleep or polling loop): user messages are held until the cell returns. Call `wait` directly."
       ]
     },
     {

@@ -35,7 +35,7 @@ For a full `skill://name` read on the main branch, the extension looks back at m
       },
       "sources": ["https://…"],
       "heading": "GPT Astra",
-      "rules": ["If blocked, try another authorized method. Preserve the goal, verify and name remaining blockers."]
+      "rules": ["If blocked, try another authorized method. Preserve the goal, verify and name remaining blockers.", "…"]
     }
   ]
 }
@@ -55,9 +55,15 @@ The extension reads the file again when its modification time changes, so an edi
 
 | Family | Lines | Where they come from |
 | --- | --- | --- |
-| GPT-6.3 Astra | 1 | The [Astra guide](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices) is the reference. Keep the goal and verification, not a rigid procedure. |
+| GPT-6.3 Astra | 4 | Keep the goal and verify, disclose flaws and unguided choices, weigh a challenge on its merits, and do not wait inside `eval`. The sources follow this table. |
 | Claude Fable, Opus, Sonnet, Haiku | 2 | Finish the task, but allow a stop for a real blocker or an asynchronous result. Batch independent reads and stop when the evidence settles the question. |
 | Gemini 4 | 4 | Limit repeated tool output, batch independent lookups, test concrete defect hypotheses and finish requested verification. |
+
+Where the four Astra lines come from:
+
+- **Keep the goal, weigh a challenge.** The first and third line follow the task-completion and independent-judgment advice in the [Astra guide](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices). Keep the goal and verification, not a rigid procedure.
+- **Disclose in the final answer.** OpenAI's [system card](https://deploymentsafety.openai.com/gpt-6-3-astra) reports that this model leaves obstacles out of its final answer more often than GPT-6 Astra did. Codex adds lines for this and for challenges to its own [model prompt](https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json). OMP does not send them.
+- **Do not wait inside `eval`.** *From source:* with `eval.autoBackground.enabled` off, the default, OMP does not interrupt a running cell, so a user message sent meanwhile is delivered only after the cell returns. A `wait` call ends early instead.
 
 Two choices in the Claude rules are worth knowing before you edit them:
 
