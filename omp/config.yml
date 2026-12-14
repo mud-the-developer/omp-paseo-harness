@@ -1,67 +1,55 @@
-# Merged into ~/.omp/agent/config.yml by scripts/install.mjs.
-# Keys listed here win; keys that exist only in your file are kept.
-# docs/routing.md explains every choice below.
+# The installer merges these keys into ~/.omp/agent/config.yml.
+# A comma list gives candidates in order. @name refers to another role.
+# Paseo profiles are rendered from these roles before installation.
 
-# A comma list picks the first candidate whose provider is enabled and logged in.
-# "@name" points at another role.
 modelRoles:
-  # Lead: every new main session.
-  default: "anthropic/claude-fable-5-2:medium"
-  slow: "anthropic/claude-fable-5-2:max"
-  plan: "@slow"
-  # Subagents: implementation, then cheap scouting.
-  task: "openai-codex/gpt-6.2-sol, anthropic/claude-opus-5-5, antigravity-acp-provider/gemini-4-neon"
-  smol: "openai-codex/gpt-6.2-sol, anthropic/claude-haiku-5-5, antigravity-acp-provider/gemini-4-hydrogen"
-  # Reviewers: pick the one whose family differs from the model that wrote the change.
-  # `reviewer` starts on GPT; `reviewer-claude` (omp/agents/) starts on Claude.
-  review: "openai-codex/gpt-6.2-astra:high, antigravity-acp-provider/gemini-4-neon:high, anthropic/claude-fable-5-2:max"
-  review_claude: "anthropic/claude-opus-5-5:high, antigravity-acp-provider/gemini-4-neon:high"
-  prewalk: "openai-codex/gpt-6.2-sol:high, anthropic/claude-sonnet-5-5:high"
+  default: "anthropic/claude-opus-5-5:high, openai-codex/gpt-6.3-astra:high, antigravity-acp-provider/gemini-4-neon:high"
+  slow: "openai-codex/gpt-6.3-astra:xhigh, anthropic/claude-opus-5-5:xhigh, antigravity-acp-provider/gemini-4-neon:xhigh"
+  plan: "@default"
+  task: "openai-codex/gpt-6.3-astra:medium, anthropic/claude-opus-5-5:medium, antigravity-acp-provider/gemini-4-neon:medium"
+  smol: "openai-codex/gpt-6.3-astra:low, anthropic/claude-haiku-5-5:low, antigravity-acp-provider/gemini-4-hydrogen:low"
+  review: "antigravity-acp-provider/gemini-4-neon:high, openai-codex/gpt-6.3-astra:high"
+  review_claude: "antigravity-acp-provider/gemini-4-neon:high, anthropic/claude-opus-5-5:high"
+  prewalk: "openai-codex/gpt-6.3-astra:high, anthropic/claude-sonnet-5-5:high"
   commit: "@smol"
   judge: anthropic/claude-haiku-5-5
-  # Watches every main session; a different family than the lead.
-  advisor: "openai-codex/gpt-6.2-astra:high, anthropic/claude-opus-5-5:high"
+  advisor: "openai-codex/gpt-6.3-astra:high, anthropic/claude-opus-5-5:high"
 
 retry:
-  # Read the quota report before each request and move on before the quota runs out.
   usageAwareFallback: true
-  usageReservePct: 10
-  # "auto" switches without asking, so unattended agents do not stop on a question.
+  usageReservePct: 3
   usageReservePolicy: auto
-  # Where a session goes when its model fails or runs low. Every starting model
-  # reaches the other two subscriptions. Entries carry no thinking level, so the
-  # session keeps its own.
   fallbackChains:
-    openai-codex/gpt-6.2-astra:
+    openai-codex/gpt-6.3-astra:
       - anthropic/claude-opus-5-5
       - antigravity-acp-provider/gemini-4-neon
+    openai-codex/gpt-6.3-astra:low:
+      - anthropic/claude-haiku-5-5
+      - antigravity-acp-provider/gemini-4-hydrogen
     anthropic/claude-fable-5-2:
       - anthropic/claude-opus-5-5
-      - openai-codex/gpt-6.2-astra
+      - openai-codex/gpt-6.3-astra
       - antigravity-acp-provider/gemini-4-neon
     anthropic/claude-opus-5-5:
-      - openai-codex/gpt-6.2-astra
+      - openai-codex/gpt-6.3-astra
       - antigravity-acp-provider/gemini-4-neon
     anthropic/claude-sonnet-5-5:
-      - openai-codex/gpt-6.2-sol
+      - openai-codex/gpt-6.3-astra
       - antigravity-acp-provider/gemini-4-neon
     anthropic/claude-haiku-5-5:
-      - openai-codex/gpt-6.2-sol
+      - openai-codex/gpt-6.3-astra
       - antigravity-acp-provider/gemini-4-hydrogen
-    # Neon at high or below: the routine-review profile.
     antigravity-acp-provider/gemini-4-neon:
-      - openai-codex/gpt-6.2-sol
+      - openai-codex/gpt-6.3-astra
       - anthropic/claude-sonnet-5-5
-    # Neon at xhigh or max: the review profile.
     antigravity-acp-provider/gemini-4-neon:xhigh:
       - anthropic/claude-opus-5-5
-      - openai-codex/gpt-6.2-astra
+      - openai-codex/gpt-6.3-astra
     antigravity-acp-provider/gemini-4-hydrogen:
-      - openai-codex/gpt-6.2-sol
+      - openai-codex/gpt-6.3-astra
       - anthropic/claude-haiku-5-5
-    # Sessions whose model has no key of its own.
     default:
-      - anthropic/claude-opus-5-5
+      - openai-codex/gpt-6.3-astra
       - antigravity-acp-provider/gemini-4-neon
     task:
       - anthropic/claude-opus-5-5
@@ -69,35 +57,33 @@ retry:
     smol:
       - anthropic/claude-haiku-5-5
       - antigravity-acp-provider/gemini-4-hydrogen
-    # Without this key OMP appends its built-in judge candidates.
     judge:
       - "@smol"
-
 advisor:
-  enabled: true
-  # Review once, when the lead gives its final answer.
+  enabled: false
   reviewMode: agent-end
-  # Hold the end-of-turn signal until the review is in.
   syncBacklog: strict
-
 extendedContext: true
 compaction:
   enabled: true
   thresholdPercent: -1
-  # Compact at a fixed size instead of 85% of a 1M window.
   thresholdTokens: 300000
   midTurnEnabled: true
   keepRecentTokens: 48000
   modelThresholds:
-    openai-codex/gpt-6.2-sol: f380000
-    openai-codex/gpt-6.2-astra: f400000
+    openai-codex/gpt-6.3-astra: f300000
 
 task:
+  perCallModel: "on"
+  perCallModelAllow:
+    - openai-codex/gpt-6.3-astra
+    - anthropic/claude-opus-5-5
+    - antigravity-acp-provider/gemini-4-neon
+    - antigravity-acp-provider/gemini-4-carbon
   agentModelOverrides:
     scout: "@smol"
     sonic: "@smol"
-    reviewer: "@review"
-
+  showResolvedModelBadge: true
+  completionProbe: false
 prewalk:
-  # A comma list here is not resolved; point at the role instead.
   into: "@prewalk"

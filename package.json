@@ -2,10 +2,16 @@
   "name": "omp-paseo-harness",
   "version": "0.1.0",
   "private": true,
-  "description": "Multi-subscription model routing for OMP and Paseo: roles, fallback chains, an advisor, per-model rules and agent profiles.",
+  "description": "Model routing and independent reviews for OMP and Paseo, with a shared role policy and a compact prompt for each model family.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "bun test"
+    "test": "bun test",
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --module preserve --target esnext --types bun omp/extensions/*.ts"
+  },
+  "devDependencies": {
+    "@oh-my-pi/pi-coding-agent": "19.4.8",
+    "@types/bun": "1.4.5",
+    "typescript": "5.9.3"
   }
 }

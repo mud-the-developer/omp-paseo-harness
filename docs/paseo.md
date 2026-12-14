@@ -2,15 +2,16 @@
 
 [README](../README.md) · [Routing](routing.md) · [Model harness](model-harness.md) · [Gemini route](gemini-acp.md)
 
-[Paseo](https://github.com/getpaseo/paseo) starts the agent CLIs that are already installed, so an OMP agent in Paseo uses the OMP configuration and logins as they are. This page covers what [`paseo/config.json`](../paseo/config.json) adds and what was learned getting it to work on Paseo 0.18.2. Where Paseo 0.19.1 was checked as well, the page says so.
+[Paseo](https://github.com/getpaseo/paseo) starts OMP with its existing logins. The installer renders the [profile template](../paseo/config.json) for Paseo 0.20.1. Measurements and plugin observations below from 0.18.2 and 0.19.1 describe earlier configurations, not the current defaults.
 
 ## What gets merged into `~/.paseo/config.json`
 
 | Key | Value | Why |
 | --- | --- | --- |
 | `agents.providers.omp.enabled` | `true` | The OMP provider is off by default. |
-| `agents.providers.omp.additionalModels` | Fable 5.2 as `isDefault`, thinking `medium` | An OMP agent created without a model started on the first model of the list, not on OMP's default role. `paseo provider models omp` reports `medium` as the default, but an agent created with `paseo run` and no thinking value still started at `high`, OMP's own default level. |
-| `agents.providers.omp.paseoTools.disabledTools` | 22 tool IDs | Removes Paseo tools the lead does not need from new OMP agents. See [below](#paseo-tools-switched-off-for-omp-agents). |
+| `agents.providers.omp.additionalModels` | Opus 5.5 high by default | Both ordinary and lead menus take the configured OMP default and thinking level. |
+| `agents.providers.omp.paseoTools.disabledTools` | Ordinary sessions cannot manage agents | An explicit lead has a separate list. Existing restrictions are kept. |
+| `agents.providers.omp-review` | Isolated OMP launcher | No Paseo tools, model fallback, context promotion or project tool discovery. |
 | `agents.skills.selection` | `custom`: `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff` | Records which of Paseo's bundled skills this setup uses. It replaces a selection you have and copies no skill. See [Installing the skills](#installing-the-skills). |
 | `daemon.mcp.injectIntoAgents` | `true` | Gives agents the Paseo tools (`list_profiles`, `create_agent`, …). Off by default. |
 | `daemon.agentProfiles` | Six profiles | See below. |
@@ -22,26 +23,23 @@ Paseo writes this file itself, so the installer merges into it and does not repl
 
 | Profile | Model | Thinking | Notes the lead reads |
 | --- | --- | --- | --- |
-| `plan` | `anthropic/claude-opus-5-5` | `max` | Planning, architecture, root-cause investigation, leading other agents |
-| `build` | `openai-codex/gpt-6.2-astra` | `high` | Implementation and bounded edits from a clear brief |
-| `review` | `antigravity-acp-provider/gemini-4-neon` | `xhigh` | The review stage of staged work |
-| `routine-review` | `antigravity-acp-provider/gemini-4-neon` | `high` | A quick check of any code or behavior change before it is reported done |
-| `second-opinion` | `openai-codex/gpt-6.2-astra` | `max` | A different family's view, or a stand-in when Claude quota is short |
-| `quick` | `anthropic/claude-haiku-5-5` | `low` | Lookups, summaries, mechanical changes |
+| `plan` | Opus 5.5 | high | Coordination via `omp-lead` |
+| `plan-review` | Opus 5.5 | high | Independent review for GPT or Gemini plans; also GPT diffs if Neon is unavailable |
+| `build` | Astra 6.3 | medium | Bounded implementation |
+| `review` | Gemini 4 Neon | high | Claude plans and GPT or Claude diffs, including quick checks on request |
+| `second-opinion` | Gemini 4 Carbon | high | One qualifying decision, never routine review or fallback |
+| `quick` | Astra 6.3 | low | Lookups, summaries and mechanical tasks |
 
 - **Paseo does not apply a profile by itself.** A profile is a named bundle an agent reads with `list_profiles`. When the user requests a Paseo agent or a handoff, the lead uses the profile the user names or chooses one by its `notes`. Automatic delegation does not use these profiles.
-- **Every profile uses the `omp` provider.** A Paseo profile has no fallback of its own. Through OMP, a profile's model gets the [fallback chains](routing.md#fallback-chains). With the Gemini quota used up, an agent created from `routine-review` ran on Sol and one from `review` on Opus 5.5. The agent's record still says Neon; only `runtimeInfo.model` shows the switch.
+- **Profiles are concrete at launch.** The installer resolves OMP roles; it does not ask which accounts are logged in. With `--gpt off`, `build` uses Opus and `quick` uses Haiku. `plan-review`, `review` and `second-opinion` use `omp-review`. Check `runtimeInfo.model` rather than assuming the label is proof of the reviewer.
 - **No profile sets a mode.** An unattended agent cannot answer a permission prompt, so the skill sets a mode only when a profile names one.
 - **Editing a profile does not change agents that already exist.**
 
 ## The delegation rule
 
-The [global instructions](../omp/instructions/AGENTS.md) default to OMP's native subagents, even in a Paseo session. They tell the lead to read the [`omp-paseo-workbench` skill](../omp/skills/omp-paseo-workbench/SKILL.md) before work with an open design, several subsystems or material risk, before delegating, before starting or archiving a Paseo agent, and before reporting a code or behavior change done.
+The [global instructions](../omp/instructions/AGENTS.md) default to native subagents. The [workbench skill](../omp/skills/omp-paseo-workbench/SKILL.md) covers staged work, delegation and review. Verify small low-risk edits directly unless a review is requested.
 
-1. Lookups, questions and small low-risk edits stay with the lead. Whether to delegate, and to whom, follows OMP's own delegation guidance through the native `task` tool.
-2. Before its first edit, the lead states whether the task is staged. Open design, several subsystems or material risk (data loss, persistence or file formats, security, concurrency, migrations) make it staged regardless of size. For staged work, the lead reads the skill and writes the plan: the user's acceptance criteria quoted unchanged, the scope (which callers, inputs and failures count) and the smallest design that meets them, without hardening the criteria do not ask for. Scope narrows only what the criteria leave open; a case the user's guarantee covers, however unlikely, and any change to existing behavior stay in scope. The lead builds it itself or in native `task` subagents as OMP's delegation guidance directs, and gets a read-only review. Concurrent writers get separate isolated checkouts; the lead owns integration and the final check.
-3. Before reporting any code or behavior change done, including direct edits, the lead chooses a read-only reviewer by the writer's model family: `reviewer-claude` for GPT, `reviewer` for Claude, either for Gemini. The lead checks which model actually ran and reports same-family reviews as not independent. Documentation, comments, formatting and renames are exempt.
-4. The reviewer gets the acceptance criteria verbatim, the scope, the settled decisions and earlier findings. It lists out-of-scope findings separately and flags exclusions that contradict the criteria. When a subagent built the change, in-scope findings go back to it, so the re-review stays on the other family. If a second round of fixes still brings new in-scope findings, the lead stops and reports them. The report keeps the reviewer's last verdict apart from defect resolution, listing each earlier finding as fixed with evidence or open. The change is done only when the last review of the final diff found no in-scope defect and every earlier in-scope finding is verified fixed.
+For an open design, multiple subsystems or material risk, the lead quotes the acceptance criteria and gets a read-only plan check before editing. Only the skill's narrow mirroring exception can waive that check. The final diff always gets independent review for staged work. Include new files, choose a reviewer by actual author family and verify the returned model. Recheck fixes; after two fix rounds report outstanding defects instead of claiming success. See [review selection](routing.md#roles).
 
 **Paseo agents are on request only.** Choose a profile as above and prefix the brief with `WORKBENCH_WORKER` unless it is a handoff. Workers do only their slice and report back; they do not start agents or interview the user. Create the agent in the lead's workspace by default, and keep one writer per checkout. For another directory, reuse a matching workspace, including background workspaces. Create a workspace only when none matches or for concurrent writers; use a background workspace unless the user wants to watch. Never archive a workspace: archiving the last active workspace of a Paseo-owned worktree force-removes the worktree.
 
@@ -51,9 +49,11 @@ When the next step depends on a Paseo agent, end the turn with one line saying w
 
 ### Paseo tools switched off for OMP agents
 
-The harness sets `agents.providers.omp.paseoTools.disabledTools` in `~/.paseo/config.json` to the 22 tool IDs below. It takes effect after `paseo reload`, without a daemon restart, and affects new agents only. The installer replaces a list you already have, so to keep any of these tools, remove them from `paseo/config.json` before you install.
+The ordinary `omp` provider leaves coordination to native OMP tasks. It excludes agent, workspace, permission and terminal management. Use `omp-lead` for requested Paseo delegation, profiles and completion notifications. Both providers exclude schedules, heartbeats, workspace scripts, terminal controls and workspace archiving. The installer keeps additional disabled tools. Inspect the actual tool list if an operation is unavailable.
 
-One workstation measured first-request input tokens for a new Paseo OMP agent (Claude Haiku 5.5 at `low`, same folder). Groups were removed cumulatively; each reduction is from the previous row.
+`omp-review` has no Paseo tools. Its [launcher](../omp/paseo-review.mjs) accepts only the expected private integration file, verified extensions and a restricted argument list. It fixes the default OMP home and [review overlay](../omp/review.yml), and exposes only `read`, `grep` and `glob`. Project extensions are not discovered. This is a tool policy, not a filesystem sandbox. The launcher verifies the [optional Gemini adapter](gemini-acp.md) before loading it and refuses an explicit Gemini request without it.
+
+The table below is a **historical measurement**, not a prediction for these tool sets. One workstation measured first-request input tokens for a new Paseo OMP agent (Claude Haiku 5.5 at `low`, same folder). Groups were removed cumulatively; each reduction is from the previous row.
 
 | Tools removed at this step | Tool IDs | Input tokens | Reduction |
 | --- | --- | ---: | ---: |
@@ -92,16 +92,16 @@ The [`omp-paseo-workbench` skill](../omp/skills/omp-paseo-workbench/SKILL.md) ex
 | Where they overlap | What the rule says |
 | --- | --- |
 | `paseo` describes how to start an agent. The rule says when, and from which profile. | `paseo` is the reference and the rule decides. A profile the user names wins. They agree on the mechanics: copy the profile, and end the turn when the next step depends on the result. |
-| The skills ask for members "from different provider families". Every profile here has the provider `omp`. | The part of a profile's model before the first `/` is its family. |
+| Several profiles extend the same OMP provider. | Check the model family that ran. Two different provider labels do not prove independence. |
 | The rule starts a brief with `WORKBENCH_WORKER`. An advisor or committee prompt ends with a no-edits line. | Use both. |
 | Advisor and committee agents need cleanup. | Archive them after reporting their result, unless the user asks to keep one. Never archive a handoff receiver or its workspace. |
 | A hard planning problem might suit a committee. | The lead plans staged work itself by default; run a Paseo committee or advisor only when the user asks. |
 | A handoff receiver has to lead. `WORKBENCH_WORKER` forbids starting agents and asking the user. | A handoff briefing carries no marker. The old lead stops working on the task, leaves its checkout to the receiver, and does not wait for, verify or archive the receiver or its workspace. |
-| The `paseo` skill also documents the CLI, which works without the Paseo tools. | Without the tools, start Paseo agents through the CLI only when the user asks. |
+| The `paseo` skill also documents the CLI. | Use it only on request for supported operations. It does not substitute for agent-scoped notifications or the Carbon guard. |
 
 ### What a Fable 5.2 lead did with the skills
 
-Each case below was one run, read from the agents' session files, while these rules were still in the global instructions:
+These historical runs used the old profiles before the move to native delegation. In particular, `second-opinion` was not yet restricted to Carbon decisions:
 
 - **Advisor.** Asked for "a second opinion from another model", the lead read the skill and the profiles, started one `[Advisor]` agent from `second-opinion` (Astra, `max`) with the marker and the no-edits line, ended its turn, then combined the advisor's verdict with its own and archived the agent.
 - **Committee.** `/skill:paseo-committee <problem>` started two `[Committee]` agents with the same prompt, one from `plan` (Opus 5.5, `max`) and one from `second-opinion` (Astra, `max`). The lead ended its turn after starting them and again after the first answer. Both members named the same cause and the same fix, so the lead ran no round between them, archived both and reported one plan. No file was changed.
@@ -112,15 +112,15 @@ Each case below was one run, read from the agents' session files, while these ru
 
 Know these before you rely on the skills:
 
-- **`paseo-advisor` is not the OMP Advisor.** The skill starts an agent the lead asks a question. The OMP Advisor reviews final answers by itself, and with the settings shipped here it reviews each advisor and committee member too, because each is a main OMP session. In the committee run its note made the lead correct one step of the plan.
+- **`paseo-advisor` is not the OMP Advisor.** The skill starts a requested agent. Automatic OMP final-answer review is off. The `second-opinion` profile is reserved for a qualifying decision.
 - **A committee costs two high-reasoning agents.** On a twelve-line file one member answered in three minutes and the other in twelve.
 - **Another skill may answer to "handoff".** If you have one that saves a session for later, say in your instructions which is which.
-- **A Gemini lead cannot start the agents these skills need**, for the reason given above: it has no `create_agent`.
+- **Check for `create_agent` before dispatch.** Use a lead session; an unavailable host tool is not a completion watch.
 - *From source, not tried:* a name in OMP's `skills.manualSkills` leaves the skill list in the system prompt. It stays a `/skill:<name>` command while skill commands are on, which is the default, and the model can still read `skill://<name>` when it knows the name. The `omp-paseo-workbench` skill names all four, so this alone does not keep a skill for explicit use. A name in `skills.ignoredSkills` is left out altogether.
 
 ## One provider for authentication
 
-Not part of the installer, and a matter of taste: on the workstation this comes from, `omp` is the only enabled Paseo provider, so every model login lives in OMP. To disable a provider you do not use, set `agents.providers.<name>.enabled` to `false` in `~/.paseo/config.json`, then:
+The three provider labels use the same OMP authentication. The installer leaves unrelated providers alone. To disable one you do not use, set `agents.providers.<name>.enabled` to `false` in `~/.paseo/config.json`, then:
 
 ```sh
 paseo reload
@@ -206,11 +206,11 @@ On Paseo 0.19.1 with OMP 19.4.3, all eight were installed again from the registr
 
 Checked with `paseo plugin ls`, the plugin logs, each plugin's RPC and throwaway `omp` agents: `/btw`, `/side` and their follow-ups, approval prompts in a side thread, a plugin reload, a profile set for side threads, every role switch, ranked and regex history search, restoring an archived agent, the read-only calls of `omercnet/omp`, a push for a finished turn and for a permission request, and none with the plugin switched off. `/fork` was run by calling the plugin's registered handler, and from the app's composer by hand. The app's screens and phone delivery were checked by eye, except the two profile fields added to sidechat's settings. Not checked: the automatic cleanup, the buttons of `omercnet/omp` that change the global configuration, the binary or the logins, and behavior after a daemon restart.
 
-### Plugin settings on the source workstation
+### Historical plugin settings
 
 This repository installs no plugin and writes no plugin setting. Install a plugin with `paseo plugin install <registry id>` after reading its source, and change its settings on its own screen in the Paseo app. *From source:* the daemon stores what that screen saves in `~/.paseo/plugin-settings/<plugin id>/`, one JSON file per group of settings with a schema `version` and the `values`. It does not tell a running plugin about a file edited by hand, so if you write the file directly, run `paseo plugin reload <plugin id>` afterwards, and do not write a file whose `version` differs from the one the plugin saves.
 
-These are the settings that differ from each plugin's defaults on the workstation this comes from:
+These settings describe the older plugin experiments above. This harness does not install a side-thread plugin, pin a side model or register `/side`. In particular, `quick` no longer means Haiku unless Codex is off.
 
 | Plugin | Setting on its screen | Value | Why |
 | --- | --- | --- | --- |

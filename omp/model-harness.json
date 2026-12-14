@@ -2,26 +2,17 @@
   "version": 1,
   "profiles": [
     {
-      "id": "codex-6.2",
+      "id": "codex-astra",
       "match": {
-        "providers": [
-          "openai-codex",
-          "openai",
-          "azure",
-          "github-copilot"
-        ],
-        "models": [
-          "gpt-6.2-sol",
-          "gpt-6.2-astra"
-        ]
+        "providers": ["openai-codex", "openai", "azure", "github-copilot"],
+        "models": ["gpt-6.3-astra"]
       },
       "sources": [
-        "https://github.com/code-yeongyu/senpi/pull/7110",
-        "https://www.coderabbit.ai/blog/gpt-6-2-sol-and-astra-review#heading-code-generation-our-hands-on-experience"
+        "https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices"
       ],
-      "heading": "GPT-6.2",
+      "heading": "GPT Astra",
       "rules": [
-        "Verify the requested outcome; name blockers."
+        "If blocked, try another authorized method. Preserve the goal, verify and name remaining blockers."
       ]
     },
     {
@@ -45,8 +36,8 @@
       ],
       "heading": "Model Harness (Claude)",
       "rules": [
-        "Finish the work you owe before ending the turn: work through ordinary obstacles (errors, timeouts, empty results). End early only for a real blocker, an approval or decision that belongs to the user, or a result that can arrive only after the turn ends.",
-        "Deliver the requested scope and report only the checks you ran."
+        "Finish work and checks unless blocked, awaiting a user decision or a later asynchronous result.",
+        "Batch independent reads. Use ranges for long files; stop once evidence settles the question."
       ]
     },
     {
@@ -68,10 +59,10 @@
       ],
       "heading": "Model Harness (Gemini)",
       "rules": [
-        "Batch independent read, search, and edit tool calls in the same turn instead of issuing one tool call per turn.",
-        "For read-only exploration, call tools with available parameters rather than pausing to ask about optional details.",
-        "When an observation disproves your current hypothesis, pivot immediately to the next concrete hypothesis; on non-transient errors change strategy instead of repeating the same call.",
-        "Do not stop after summarizing findings when the request asks for edits or verification: carry changes and targeted checks through to completion."
+        "Batch lookups or scope serial searches to relevant ranges.",
+        "Prefer read/search to shell dumps. Follow artifact links instead of rerunning.",
+        "Change approach on contrary evidence or persistent failure. Review changed contracts and concrete defect hypotheses, then stop.",
+        "Finish requested edits and targeted checks before reporting."
       ]
     }
   ]

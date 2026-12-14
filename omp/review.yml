@@ -1,0 +1,7 @@
+# Only Paseo's omp-review provider loads this overlay. Keep ordinary sessions' chains intact.
+retry:
+  modelFallback: false
+contextPromotion:
+  enabled: false
+mcp:
+  enableProjectConfig: false

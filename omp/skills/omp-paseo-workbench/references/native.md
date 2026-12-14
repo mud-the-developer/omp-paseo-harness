@@ -1,6 +1,6 @@
 # Native delegation
 
-Use the live `task` schema, existing roles and configured models; pass no model override unless the user asks. The per-item `tools` field, when offered, forwards tools defined in your Eval kernel; built-in tool names fail preflight there. Omit it, and choose a read-only role such as `scout` for read-only work. If delegation is unavailable, say so and do the reachable work directly. Never give several workers the whole same task, and stop delegating once direct work is faster. Never read authentication stores or dump environment variables to learn what the host offers.
+Use the live `task` schema, existing roles and configured models; pass no model override except the independent-review pins in the workbench skill or a model the user requests. The per-item `tools` field, when offered, forwards tools defined in your Eval kernel; built-in tool names fail preflight there. Omit it, and choose a read-only role such as `scout` for read-only work. If delegation is unavailable, say so and do the reachable work directly. Never give several workers the whole same task, and stop delegating once direct work is faster. Never read authentication stores or dump environment variables to learn what the host offers.
 
 ## Writers and isolation
 

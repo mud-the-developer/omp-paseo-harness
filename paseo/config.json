@@ -6,51 +6,47 @@
     "agentProfiles": [
       {
         "id": "plan",
-        "name": "Plan · Opus",
-        "provider": "omp",
+        "name": "Plan",
+        "provider": "omp-lead",
+        "model": "@plan",
+        "notes": "Plan and coordinate. For an independent Claude plan check use review."
+      },
+      {
+        "id": "plan-review",
+        "name": "Plan review · Opus",
+        "provider": "omp-review",
         "model": "anthropic/claude-opus-5-5",
-        "thinkingOptionId": "max",
-        "notes": "Use for planning, architecture, root-cause investigation, and for leading other agents."
+        "thinkingOptionId": "high",
+        "notes": "Read-only Opus for GPT/Gemini plans or GPT diffs without Neon. Never for a Claude author."
       },
       {
         "id": "build",
-        "name": "Build · Astra",
+        "name": "Build",
         "provider": "omp",
-        "model": "openai-codex/gpt-6.2-astra",
-        "thinkingOptionId": "high",
-        "notes": "Use for implementation and bounded edits from a clear brief."
+        "model": "@task",
+        "notes": "Implement a bounded change."
       },
       {
         "id": "review",
-        "name": "Review · Neon",
-        "provider": "omp",
-        "model": "antigravity-acp-provider/gemini-4-neon",
-        "thinkingOptionId": "xhigh",
-        "notes": "Use for the review stage of staged work (open design, several subsystems or material risk): an independent, read-only review of a diff or plan from a different model family."
-      },
-      {
-        "id": "routine-review",
-        "name": "Routine review · Neon",
-        "provider": "omp",
-        "model": "antigravity-acp-provider/gemini-4-neon",
-        "thinkingOptionId": "high",
-        "notes": "Use for routine review: a quick, independent, read-only check of any code or behavior change before it is reported done."
+        "name": "Review",
+        "provider": "omp-review",
+        "model": "@review",
+        "notes": "Read-only: Claude plans or GPT/Claude diffs. Include requested quick checks; keep mandatory reviews separate. Exclude Gemini authors, including hops."
       },
       {
         "id": "second-opinion",
-        "name": "Second opinion · Astra",
-        "provider": "omp",
-        "model": "openai-codex/gpt-6.2-astra",
-        "thinkingOptionId": "max",
-        "notes": "Use for a second opinion on hard problems from a different model family than the Claude lead, or to take over when Claude quota is limited."
+        "name": "Second opinion · Carbon",
+        "provider": "omp-review",
+        "model": "antigravity-acp-provider/gemini-4-carbon",
+        "thinkingOptionId": "high",
+        "notes": "One read-only challenge across both paths: costly design risk, two failed fixes or conflicting diagnoses. No review, approval, retry, resume or quota fallback."
       },
       {
         "id": "quick",
-        "name": "Quick · Haiku",
+        "name": "Quick",
         "provider": "omp",
-        "model": "anthropic/claude-haiku-5-5",
-        "thinkingOptionId": "low",
-        "notes": "Use for small lookups, summaries, and mechanical changes."
+        "model": "@smol",
+        "notes": "Small lookups, summaries and mechanical changes."
       }
     ]
   },
@@ -61,19 +57,81 @@
         "enabled": true,
         "additionalModels": [
           {
-            "id": "anthropic/claude-fable-5-2",
-            "label": "Claude Fable 5.2",
-            "isDefault": true,
+            "id": "anthropic/claude-opus-5-5",
+            "label": "Claude Opus 5.5",
             "thinkingOptions": [
               { "id": "auto", "label": "Auto" },
               { "id": "low", "label": "Low" },
-              { "id": "medium", "label": "Medium", "isDefault": true },
-              { "id": "high", "label": "High" },
+              { "id": "medium", "label": "Medium" },
+              { "id": "high", "label": "High", "isDefault": true },
+              { "id": "xhigh", "label": "XHigh" },
+              { "id": "max", "label": "Max" }
+            ]
+          },
+          {
+            "id": "openai-codex/gpt-6.3-astra",
+            "label": "GPT-6.3 Astra",
+            "thinkingOptions": [
+              { "id": "auto", "label": "Auto" },
+              { "id": "low", "label": "Low" },
+              { "id": "medium", "label": "Medium" },
+              { "id": "high", "label": "High", "isDefault": true },
               { "id": "xhigh", "label": "XHigh" },
               { "id": "max", "label": "Max" }
             ]
           }
         ],
+        "paseoTools": {
+          "disabledTools": [
+            "archive_agent",
+            "archive_workspace",
+            "cancel_agent",
+            "capture_terminal",
+            "create_agent",
+            "create_heartbeat",
+            "create_schedule",
+            "create_terminal",
+            "create_workspace",
+            "delete_heartbeat",
+            "delete_schedule",
+            "get_agent_activity",
+            "get_agent_status",
+            "inspect_provider",
+            "inspect_schedule",
+            "kill_agent",
+            "kill_terminal",
+            "list_agents",
+            "list_hosts",
+            "list_models",
+            "list_pending_permissions",
+            "list_profiles",
+            "list_providers",
+            "list_schedules",
+            "list_terminals",
+            "list_workspace_scripts",
+            "list_workspaces",
+            "pause_schedule",
+            "rename_workspace",
+            "respond_to_permission",
+            "resume_schedule",
+            "run_schedule_once",
+            "schedule_logs",
+            "send_agent_prompt",
+            "send_terminal_keys",
+            "set_agent_mode",
+            "start_workspace_script",
+            "stop_workspace_script",
+            "subscribe_change_request",
+            "unsubscribe_change_request",
+            "update_agent",
+            "update_schedule",
+            "update_workspace"
+          ]
+        }
+      },
+      "omp-lead": {
+        "extends": "omp",
+        "label": "OMP Lead",
         "paseoTools": {
           "disabledTools": [
             "create_schedule",
@@ -97,8 +155,22 @@
             "kill_terminal",
             "capture_terminal",
             "send_terminal_keys",
-            "archive_workspace"
+            "archive_workspace",
+            "rename_workspace",
+            "set_agent_mode",
+            "kill_agent",
+            "cancel_agent"
           ]
+        }
+      },
+      "omp-review": {
+        "extends": "omp",
+        "label": "OMP Review",
+        "env": {
+          "PI_CONFIG_FILES": "~/.omp/agent/review.yml"
+        },
+        "paseoTools": {
+          "enabled": false
         }
       }
     },

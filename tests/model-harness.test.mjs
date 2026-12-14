@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { beforeEach, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,8 +11,7 @@ const rules = await Bun.file(rulesPath).json();
 let handler;
 harnessExtension({
   on(event, registered) {
-    expect(event).toBe("before_agent_start");
-    handler = registered;
+    if (event === "before_agent_start") handler = registered;
   },
 });
 
@@ -39,12 +39,11 @@ test("the rules file is well formed", () => {
 
 test("a matching model gets its family's heading and rules, and nothing else", async () => {
   const base = ["base"];
-  expect(await run(base, "openai-codex", "gpt-6.2-sol")).toEqual({ systemPrompt: ["base", blockOf("codex-6.2")] });
-  expect(await run(base, "openai-codex", "gpt-6.2-astra")).toEqual({ systemPrompt: ["base", blockOf("codex-6.2")] });
+  expect(await run(base, "openai-codex", "gpt-6.3-astra")).toEqual({ systemPrompt: ["base", blockOf("codex-astra")] });
   for (const id of ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]) {
     expect(await run(base, "anthropic", id), id).toEqual({ systemPrompt: ["base", blockOf("claude")] });
   }
-  for (const id of ["gemini-4-neon", "gemini-4-hydrogen"]) {
+  for (const id of ["gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon"]) {
     expect(await run(base, "antigravity-acp-provider", id), id).toEqual({ systemPrompt: ["base", blockOf("gemini")] });
   }
   expect(base).toEqual(["base"]);
@@ -65,7 +64,7 @@ test("a string prompt is extended, and a block that is already there is not adde
 });
 
 test("models without a profile are left alone", async () => {
-  for (const id of ["gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna"]) {
+  for (const id of ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna"]) {
     expect(await run(["base"], "openai-codex", id), id).toBeUndefined();
   }
   expect(await run(["base"], "custom", "unknown-model")).toBeUndefined();
@@ -84,5 +83,51 @@ test("a missing or broken rules file disables the harness instead of failing the
     expect(await run(["base"], "anthropic", "claude-fable-5-2")).toBeUndefined();
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("skill reads reuse only identical visible text on this branch; changed, raw and post-summary reads stay complete", async () => {
+  const { default: register } = await import("../omp/extensions/model-harness.ts");
+  const hooks = {};
+  register({ on(name, handler) { hooks[name] = handler; } });
+  const entries = new Map();
+  let leaf;
+  const append = entry => {
+    leaf = { ...entry, parentId: leaf?.id, id: String(entries.size) };
+    entries.set(leaf.id, leaf);
+  };
+  const ctx = {
+    agent: { kind: "main" },
+    sessionManager: { getLeafEntry: () => leaf, getEntry: id => entries.get(id) },
+  };
+  const read = (body, path = "skill://example") => ({
+    toolName: "read", input: { path }, isError: false,
+    details: { displayContent: { text: body, startLine: 1 } },
+    content: [{ type: "text", text: `[Skill file: /skills/example/SKILL.md]\n${body}` }],
+  });
+  const remember = result => append({ type: "message", message: { ...result, role: "toolResult" } });
+  const original = read("Use the first release.");
+  const update = read("Use the second release.");
+  assert.equal(hooks.tool_result(original, ctx), undefined);
+  remember(original);
+  const fork = leaf;
+  append({ type: "custom" });
+  assert.match(hooks.tool_result(original, ctx).content[0].text, /skill:\/\/example:raw/);
+  const third = read("Use the first release.");
+  third.content[0].text += "\n\n[Repeated read notice 3]";
+  assert.match(hooks.tool_result(third, ctx).content[0].text, /unchanged/);
+  assert.equal(hooks.tool_result(read("Use the first"), ctx), undefined);
+  assert.equal(hooks.tool_result(update, ctx), undefined);
+  assert.equal(hooks.tool_result({ ...original, isError: true }, ctx), undefined);
+  assert.equal(hooks.tool_result(read("Use the first release.", "skill://example:raw"), ctx), undefined);
+  assert.equal(hooks.tool_result(original, { ...ctx, agent: { kind: "sub" } }), undefined);
+  remember(update);
+  assert.equal(hooks.tool_result(original, ctx), undefined, "reverting a skill must show the restored rules");
+  leaf = fork;
+  assert.equal(hooks.tool_result(update, ctx), undefined, "a sibling branch is not context");
+  for (const type of ["compaction", "branch_summary"]) {
+    leaf = fork;
+    append({ type });
+    assert.equal(hooks.tool_result(original, ctx), undefined);
   }
 });

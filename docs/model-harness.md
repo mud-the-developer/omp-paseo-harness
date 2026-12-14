@@ -5,7 +5,7 @@
 Models from different vendors fail in different ways under the same instructions. The harness adds a short rule set to the system prompt, chosen by the model the session runs on. It has two parts:
 
 - [`omp/model-harness.json`](../omp/model-harness.json), installed to `~/.agents/model-harness.json`: the rules.
-- [`omp/extensions/model-harness.ts`](../omp/extensions/model-harness.ts), installed to `~/.omp/agent/extensions/`: an OMP extension of about ninety lines that picks a rule set and appends it.
+- [`omp/extensions/model-harness.ts`](../omp/extensions/model-harness.ts), installed to `~/.omp/agent/extensions/`: the OMP extension that selects the rules and recognizes repeated skill reads.
 
 ## What the model sees
 
@@ -13,11 +13,13 @@ On `before_agent_start` the extension takes the first profile whose `match.provi
 
 ```md
 ## Model Harness (Claude)
-- Finish the work you owe before ending the turn: work through ordinary obstacles (errors, timeouts, empty results). End early only for a real blocker, an approval or decision that belongs to the user, or a result that can arrive only after the turn ends.
-- Deliver the requested scope and report only the checks you ran.
+- Finish work and checks unless blocked, awaiting a user decision or a later asynchronous result.
+- Batch independent reads. Use ranges for long files; stop once evidence settles the question.
 ```
 
 Only the heading and the rules are sent. `id` and `sources` stay in the file. A block that is already in the prompt is not added again, and a model that matches no profile gets nothing.
+
+For a full `skill://name` read on the main branch, the extension looks back at most 128 entries on that branch. An identical earlier result can be reused, even if only the host's repeated-read notice changed. A change in the body, compaction or a branch summary prevents reuse. Use `skill://name:raw` to see the full text again. The extension stores no copy across sessions.
 
 ## The rules file
 
@@ -26,14 +28,14 @@ Only the heading and the rules are sent. `id` and `sources` stay in the file. A 
   "version": 1,
   "profiles": [
     {
-      "id": "codex-6.2",
+      "id": "codex-astra",
       "match": {
         "providers": ["openai-codex", "openai", "azure", "github-copilot"],
-        "models": ["gpt-6.2-sol", "gpt-6.2-astra"]
+        "models": ["gpt-6.3-astra"]
       },
       "sources": ["https://…"],
-      "heading": "GPT-6.2",
-      "rules": ["Verify the requested outcome; name blockers."]
+      "heading": "GPT Astra",
+      "rules": ["If blocked, try another authorized method. Preserve the goal, verify and name remaining blockers."]
     }
   ]
 }
@@ -53,14 +55,14 @@ The extension reads the file again when its modification time changes, so an edi
 
 | Family | Lines | Where they come from |
 | --- | --- | --- |
-| GPT-6.2 Sol, Astra | 1 | The [Senpi 6.2 preset](https://github.com/code-yeongyu/senpi/pull/7110) separates confirming the goal from choosing the method. A [CodeRabbit field report](https://www.coderabbit.ai/blog/gpt-6-2-sol-and-astra-review#heading-code-generation-our-hands-on-experience) found that configuration Sol wrote had to be started to know whether it worked. Hence one line about verifying the outcome. |
-| Claude Fable, Opus, Sonnet, Haiku | 2 | Anthropic's [Fable 5.2 prompting guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#finish-the-whole-task) recommends a finish-the-task paragraph for agentic work at `medium` effort and below, where the model is more likely to end a turn early. The first rule is that paragraph cut to one line. |
-| Gemini 4 | 4 | Google's prompting guidance for agentic workflows, and failures seen in local sessions: one tool call per turn, pausing to ask about optional parameters, repeating a failed call, and stopping at a summary when edits were asked for. |
+| GPT-6.3 Astra | 1 | The [Astra guide](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices) is the reference. Keep the goal and verification, not a rigid procedure. |
+| Claude Fable, Opus, Sonnet, Haiku | 2 | Finish the task, but allow a stop for a real blocker or an asynchronous result. Batch independent reads and stop when the evidence settles the question. |
+| Gemini 4 | 4 | Limit repeated tool output, batch independent lookups, test concrete defect hypotheses and finish requested verification. |
 
 Two choices in the Claude rules are worth knowing before you edit them:
 
-- **No "never".** The same guide notes that Fable follows absolute wording literally. The rules name the cases in which ending early is right instead of forbidding it.
-- **"A result that can arrive only after the turn ends" is there for Paseo.** A lead that hands work to a Paseo agent gets the result as a new message after its own turn ends. A rule that only said "finish before you stop" would push the lead to poll or to do the delegated work itself.
+- **Avoid absolutes.** Anthropic's [Fable guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#finish-the-whole-task) discusses literal instruction following. The rules allow a justified stop.
+- **Paseo can deliver a result after the turn.** A lead can end its turn while waiting for a requested agent instead of polling or duplicating the work.
 
 None of this is a measurement. The tests check that the right block reaches the right model; whether a rule changes behavior was not measured.
 

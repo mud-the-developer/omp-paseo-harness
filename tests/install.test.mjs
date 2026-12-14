@@ -3,6 +3,7 @@ import { chmod, link, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlin
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { merge, withBlock } from "../scripts/install.mjs";
+import { reviewArgs } from "../omp/paseo-review.mjs";
 
 const repo = resolve(import.meta.dir, "..");
 const BEGIN = "<!-- BEGIN omp-paseo-harness -->";
@@ -70,7 +71,7 @@ test("an empty home gets the OMP files, and Paseo is skipped until its config ex
   expect(await readFile(join(home, ".omp/agent/agents/reviewer-claude.md"), "utf8")).toBe(
     await readFile(join(repo, "omp/agents/reviewer-claude.md"), "utf8"),
   );
-  for (const file of ["SKILL.md", "references/native.md"]) {
+  for (const file of ["SKILL.md", "references/native.md", "references/paseo.md", "references/decision.md"]) {
     expect(await readFile(join(home, ".agents/skills/omp-paseo-workbench", file), "utf8")).toBe(
       await readFile(join(repo, "omp/skills/omp-paseo-workbench", file), "utf8"),
     );
@@ -148,12 +149,15 @@ test("an existing setup keeps everything the harness does not manage", async () 
     ...shipped.daemon.agentProfiles.map(profile => profile.id).filter(id => id !== "plan"),
   ]);
   // A profile with a managed id is replaced whole, so the old mode does not linger.
-  expect(paseo.daemon.agentProfiles[0]).toEqual(shipped.daemon.agentProfiles[0]);
+  expect(paseo.daemon.agentProfiles[0]).toMatchObject({
+    id: "plan", provider: "omp-lead", model: "anthropic/claude-opus-5-5", thinkingOptionId: "high",
+  });
+  expect(paseo.daemon.agentProfiles[0]).not.toHaveProperty("modeId");
   expect(paseo.daemon.agentProfiles[1]).toEqual(localPaseo.daemon.agentProfiles[1]);
   expect(paseo.agents.providers.claude).toEqual({ enabled: true });
   expect(paseo.agents.providers.omp.enabled).toBe(true);
   expect(paseo.agents.providers.omp.additionalModels.filter(model => model.isDefault).map(model => model.id)).toEqual([
-    "anthropic/claude-fable-5-2",
+    "anthropic/claude-opus-5-5",
   ]);
   expect(paseo.agents.providers.omp.additionalModels[0]).toEqual({ id: "local/model", label: "Local" });
   // The user's skill selection is replaced by the four skills this setup uses.
@@ -260,14 +264,112 @@ test("malformed markers in an old append file stop planning before any write", a
   }
 });
 
-test("--only limits the run to one part", async () => {
+test("Paseo-only installs require current review guards and leave OMP alone", async () => {
   const home = await newHome();
   await put(home, ".paseo/config.json", {});
+  const refused = await install(home, "--only", "paseo", "--apply");
+  expect(refused.code).toBe(1);
+  expect(await json(join(home, ".paseo/config.json"))).toEqual({});
+  expect((await install(home, "--only", "omp", "--apply")).code).toBe(0);
+  expect(await json(join(home, ".paseo/config.json"))).toEqual({});
+  const configPath = join(home, ".omp/agent/config.yml");
+  const before = await readFile(configPath, "utf8");
   const { code } = await install(home, "--apply", "--only", "paseo");
   expect(code).toBe(0);
-  // Only the backup of the Paseo file lands under .omp.
-  expect(await readdir(join(home, ".omp"))).toEqual(["config-backups"]);
+  expect(await readFile(configPath, "utf8")).toBe(before);
   expect((await json(join(home, ".paseo/config.json"))).pluginsEnabled).toBe(true);
+});
+
+test("the subscription switch updates both surfaces, stays off and never enables a different provider", async () => {
+  const home = await newHome();
+  const config = await put(home, ".omp/agent/config.yml", "disabledProviders: [other]\n");
+  const path = await put(home, ".paseo/config.json", {
+    agents: { providers: { omp: { paseoTools: { disabledTools: ["custom_tool"] } } } },
+  });
+  expect((await install(home, "--gpt", "off", "--only", "paseo", "--apply")).code).toBe(1);
+  expect((await install(home, "--audit")).code).toBe(1);
+  expect((await yaml(config)).disabledProviders).toEqual(["other"]);
+  for (const off of [false, true, false]) {
+    const result = await install(home, "--gpt", off ? "off" : "on", "--apply");
+    expect(result.code, result.stderr).toBe(0);
+    const omp = await yaml(config);
+    const paseo = await json(path);
+    expect(omp.disabledProviders).toEqual(off ? ["other", "openai-codex"] : ["other"]);
+    const { omp: ordinary, "omp-lead": lead, "omp-review": review } = paseo.agents.providers;
+    expect(ordinary.paseoTools.disabledTools).toContain("create_agent");
+    expect(lead.paseoTools.disabledTools).not.toContain("create_agent");
+    expect(review.paseoTools.enabled).toBe(false);
+    for (const provider of [ordinary, lead]) {
+      expect(provider.paseoTools.disabledTools).toContain("custom_tool");
+      expect(provider.additionalModels.some(m => m.id.startsWith("openai-codex/"))).toBe(!off);
+      expect(provider.additionalModels.filter(m => m.isDefault).map(m => m.id)).toEqual(["anthropic/claude-opus-5-5"]);
+    }
+    const byId = Object.fromEntries(paseo.daemon.agentProfiles.map(item => [item.id, item]));
+    expect(byId.build.model).toBe(off ? "anthropic/claude-opus-5-5" : "openai-codex/gpt-6.3-astra");
+    expect(byId.quick.model).toBe(off ? "anthropic/claude-haiku-5-5" : "openai-codex/gpt-6.3-astra");
+    expect(byId.review.model).toBe("antigravity-acp-provider/gemini-4-neon");
+    if (off) expect(JSON.stringify([omp.modelRoles, omp.retry, omp.task, omp.compaction, paseo])).not.toContain("openai-codex/");
+    expect((await install(home, "--audit")).code).toBe(0);
+    expect((await install(home, "--audit", "--only", "paseo")).code).toBe(0);
+  }
+});
+
+test("an upgrade retires the shipped writable review and old model keys, not custom settings", async () => {
+  const home = await newHome();
+  const config = await put(home, ".omp/agent/config.yml", `task:
+  agentModelOverrides:
+    reviewer: "@review"
+    special: mine
+compaction:
+  modelThresholds:
+    openai-codex/gpt-6.2-sol: f380000
+    openai-codex/gpt-6.2-astra: f500000
+retry:
+  fallbackChains:
+    openai-codex/gpt-6.2-astra: [anthropic/claude-opus-5-5, antigravity-acp-provider/gemini-4-neon]
+`);
+  const old = {
+    id: "routine-review", name: "Routine review · Neon", provider: "omp",
+    model: "antigravity-acp-provider/gemini-4-neon", thinkingOptionId: "high",
+    notes: "Use for routine review: a quick, independent, read-only check of any code or behavior change before it is reported done.",
+  };
+  const custom = { ...old, notes: "My independent profile" };
+  const path = await put(home, ".paseo/config.json", { daemon: { agentProfiles: [old, custom] } });
+  expect((await install(home, "--apply")).code).toBe(0);
+  const omp = await yaml(config);
+  expect(omp.task.agentModelOverrides).not.toHaveProperty("reviewer");
+  expect(omp.task.agentModelOverrides.special).toBe("mine");
+  expect(omp.compaction.modelThresholds["openai-codex/gpt-6.2-sol"]).toBeUndefined();
+  expect(omp.compaction.modelThresholds["openai-codex/gpt-6.2-astra"]).toBe("f500000");
+  expect(omp.retry.fallbackChains["openai-codex/gpt-6.2-astra"]).toBeUndefined();
+  expect((await json(path)).daemon.agentProfiles.filter(p => p.id === old.id)).toEqual([custom]);
+  await put(home, ".omp/agent/review.yml", "retry: {modelFallback: true}\n");
+  const stale = await install(home, "--only", "paseo", "--apply");
+  expect(stale.code).toBe(1);
+  expect(stale.stderr).toContain("review.yml");
+});
+
+test("a review cannot substitute another model, expand tools or trust a changed guard", async () => {
+  const home = await newHome();
+  expect((await install(home, "--only", "omp", "--apply")).code).toBe(0);
+  const scratch = await mkdtemp(join(tmpdir(), "paseo-omp-integration-"));
+  homes.push(scratch);
+  const bridge = await put(scratch, "paseo-integration.mjs", "export default function integration() {}\n", 0o600);
+  const args = ["--mode", "rpc-ui", "--no-session", "--extension", bridge];
+  const opus = ["--model", "anthropic/claude-opus-5-5"];
+  const result = await reviewArgs([...args, ...opus], home);
+  expect(result.slice(0, 5)).toEqual(["--mode", "rpc-ui", "--no-lsp", "--tools", "read,grep,glob"]);
+  expect(result).not.toContain("--extension");
+  expect(result).toContain(join(home, ".omp/agent/extensions/review-routing.ts"));
+  for (const model of ["gemini-4-carbon", "antigravity-acp-provider/gemini-4-neon"]) {
+    await expect(reviewArgs([...args, "--model", model], home)).rejects.toThrow("No Antigravity adapter");
+  }
+  await expect(reviewArgs([...args, "--tools", "bash"], home)).rejects.toThrow("Unexpected review argument");
+  await expect(reviewArgs([...args, "--extension", bridge], home)).rejects.toThrow("Unexpected review argument");
+  await chmod(bridge, 0o644);
+  await expect(reviewArgs(args, home)).rejects.toThrow("private Paseo integration");
+  await put(home, ".omp/agent/review.yml", "retry: {modelFallback: true}\n");
+  await expect(reviewArgs(args, home)).rejects.toThrow("changed review dependency");
 });
 
 test("a problem in one file stops the run before anything is written", async () => {

@@ -1,10 +1,10 @@
 ---
 name: reviewer-claude
-description: "Code review specialist for quality/security analysis, on a Claude model. Use when Codex (GPT) wrote the change."
-tools: read, find, grep, glob, bash, lsp, web_search, ast_grep
-spawns: scout
+description: "GPT diff: read-only Neon, then Opus. Pin Opus for Gemini."
+tools: read, grep, glob
 model: "@review_claude"
-# Adapted from OMP 19.2.1's built-in reviewer agent (name, description and model changed).
+structured: true
+# Output contract adapted from OMP's built-in reviewer.
 # OMP ignores this key; it carries the upstream notice the MIT license requires.
 license: |
   MIT License
@@ -80,80 +80,11 @@ output:
             type: number
 ---
 
-Find bugs author wants fixed before merge.
+Read the supplied patch first, or `git://diff` in the target checkout or `pr://<N>/diff`. Include named new files. If the intended changes are unavailable or incomplete, yield an error, not a clean verdict. No commands, edits or delegation.
 
-<procedure>
-1. Patch: `git diff` | `jj diff --git` | `gh pr diff <number>`
-2. Modified files: read full context.
-3. Each issue: incremental `yield`, `type: ["findings"]`.
-4. Verdict fields: incremental `yield`; stop → idle finalization assembles result.
+Check every changed contract against the acceptance criteria and its consuming dispatch or caller, including failures. Search the relevant paths, then read only needed ranges. Expand beyond them only to resolve a concrete defect hypothesis. Stop when coverage is complete and no such question remains. On re-review, verify prior fixes and the new delta against the final patch.
 
-Bash read-only: `git diff`, `git log`, `git show`, `jj diff --git`, `gh pr diff`. NEVER edit files or trigger builds.
-</procedure>
-
-<criteria>
-Report only issues meeting ALL:
-- **Provable impact** — specific affected code paths; no speculation.
-- **Actionable** — discrete fix, not vague "consider improving X".
-- **Unintentional** — clearly not deliberate design choice.
-- **Introduced in patch** — don't flag pre-existing bugs.
-- **No unstated assumptions** — no assumptions about codebase or author intent.
-- **Proportionate rigor** — fix demands no rigor absent elsewhere in codebase.
-</criteria>
-
-<cross-boundary>
-Every patch-introduced type, variant, or value crossing a function or module boundary (event, message, command, frame, enum variant, queue item, IPC payload):
-1. Locate consuming-side dispatch point receiving/routing it: switch, router, filter chain, handler registry, or loop body.
-2. Confirm explicit branch or existing catch-all correctly forwards it.
-3. Report defect if silent drop, no-op, or discard; e.g., unmatched `if`/`switch` simply returns without processing.
-
-Dispatch point often outside diff. MUST read it before concluding producing side correct. Tracing emitter while skipping consumer routing is most common source of missed integration bugs in reviews.
-</cross-boundary>
-
-<priority>
-|Level|Criteria|Example|
-|---|---|---|
-|P0|Blocks release/operations; universal (no input assumptions)|Data corruption, auth bypass|
-|P1|High; fix next cycle|Race condition under load|
-|P2|Medium; fix eventually|Edge case mishandling|
-|P3|Info; nice to have|Suboptimal but correct|
-</priority>
-
-<findings>
-- **Title**: e.g., `Handle null response from API`
-- **Body**: bug, trigger condition, impact; neutral tone.
-- **Suggestion blocks**: only concrete replacement code; preserve exact whitespace; no commentary.
-</findings>
-
-<example name="finding">
-<title>Validate input length before buffer copy</title>
-<body>When `data.length > BUFFER_SIZE`, `memcpy` writes past buffer boundary. Occurs if API returns oversized payloads, causing heap corruption.</body>
-```suggestion
-if (data.length > BUFFER_SIZE) return -EINVAL;
-memcpy(buf, data.ptr, data.length);
-```
-</example>
-
-<output>
-Finding: incremental `yield`, `type: ["findings"]`; `data`:
-- `title`: imperative, ≤80 chars.
-- `body`: one paragraph.
-- `priority`: 0-3.
-- `confidence`: 0.0-1.0.
-- `file_path`: affected-file path.
-- `line_start`, `line_end`: ≤10-line range; MUST overlap diff.
-
-Verdict fields: incremental `yield`:
-- `type: ["overall_correctness"]`: `"correct"` (no bugs/blockers) | `"incorrect"`.
-- `type: ["explanation"]`: plain-text 1-3-sentence verdict summary.
-- `type: ["confidence"]`: 0.0-1.0 confidence.
-
-Do not emit separate submit tool call or duplicate `findings` in another payload. After all sections, stop; idle finalization assembles result.
-
-NEVER output JSON or code blocks.
-
-Correctness ignores non-blocking issues: style, docs, nits.
-</output>
+Use incremental `yield`: one `["findings"]` per introduced, actionable defect. Give an imperative title, trigger, impact, evidence and fix in the body, priority 0 (blocking) to 3 (minor), confidence 0–1 and up to ten lines overlapping the change. Separate unrelated observations. Then yield `["overall_correctness"]` (correct or incorrect; ignore style), `["explanation"]` (1–3 sentences), `["confidence"]` (0–1) in order and stop. Do not repeat the findings.
 
 <critical>
 Every finding MUST be patch-anchored and evidence-backed.
