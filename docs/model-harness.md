@@ -55,13 +55,14 @@ The extension reads the file again when its modification time changes, so an edi
 
 | Family | Lines | Where they come from |
 | --- | --- | --- |
-| GPT-6.3 Astra | 4 | Keep the goal and verify, disclose flaws and unguided choices, weigh a challenge on its merits, and do not wait inside `eval`. The sources follow this table. |
+| GPT-6.3 Astra | 5 | Keep the goal and verify, announce a change of method or scope before making it, disclose flaws and unguided choices, weigh a challenge on its merits, and do not wait inside `eval`. The sources follow this table. |
 | Claude Fable, Opus, Sonnet, Haiku | 2 | Finish the task, but allow a stop for a real blocker or an asynchronous result. Batch independent reads and stop when the evidence settles the question. |
 | Gemini 4 | 4 | Limit repeated tool output, batch independent lookups, test concrete defect hypotheses and finish requested verification. |
 
-Where the four Astra lines come from:
+Where the five Astra lines come from:
 
-- **Keep the goal, weigh a challenge.** The first and third line follow the task-completion and independent-judgment advice in the [Astra guide](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices). Keep the goal and verification, not a rigid procedure.
+- **Keep the goal, weigh a challenge.** The first and fourth line follow the task-completion and independent-judgment advice in the [Astra guide](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices). Keep the goal and verification, not a rigid procedure.
+- **Say it before changing course.** The second line follows the progress-update advice in the same guide: flag a change of direction while the user can still weigh in. It asks for one line with the next tool call, because a reply without a tool call ends the turn.
 - **Disclose in the final answer.** OpenAI's [system card](https://deploymentsafety.openai.com/gpt-6-3-astra) reports that this model leaves obstacles out of its final answer more often than GPT-6 Astra did. Codex adds lines for this and for challenges to its own [model prompt](https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json). OMP does not send them.
 - **Do not wait inside `eval`.** *From source:* with `eval.autoBackground.enabled` off, the default, OMP does not interrupt a running cell, so a user message sent meanwhile is delivered only after the cell returns. A `wait` call ends early instead.
 
@@ -70,7 +71,7 @@ Two choices in the Claude rules are worth knowing before you edit them:
 - **Avoid absolutes.** Anthropic's [Fable guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#finish-the-whole-task) discusses literal instruction following. The rules allow a justified stop.
 - **Paseo can deliver a result after the turn.** A lead can end its turn while waiting for a requested agent instead of polling or duplicating the work.
 
-None of this is a measurement. The tests check that the right block reaches the right model; whether a rule changes behavior was not measured.
+Only the second Astra line was checked for effect, in a small comparison of fresh Astra `medium` sessions, four with the line and four without per task. When missing data forced a smaller scope, sessions with the line announced it before writing the result in 4 of 4 runs and sessions without it in 0 of 4. When a required tool failed at the start, both announced the switch in 4 of 4. On both tasks, all runs completed the task and disclosed the obstacle in the final answer. The other rules were not measured: the tests only check that the right block reaches the right model.
 
 ## Adding or changing a family
 
