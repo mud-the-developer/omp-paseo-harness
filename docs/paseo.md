@@ -95,7 +95,7 @@ The [`omp-paseo-workbench` skill](../omp/skills/omp-paseo-workbench/SKILL.md) ex
 | Several profiles extend the same OMP provider. | Check the model family that ran. Two different provider labels do not prove independence. |
 | The rule starts a brief with `WORKBENCH_WORKER`. An advisor or committee prompt ends with a no-edits line. | Use both. |
 | Advisor and committee agents need cleanup. | Archive them after reporting their result, unless the user asks to keep one. Never archive a handoff receiver or its workspace. |
-| A hard planning problem might suit a committee. | The lead plans staged work itself by default; run a Paseo committee or advisor only when the user asks. |
+| A hard planning problem might suit a committee. | Only on request. A committee does not replace the lead's plan or mandatory reviews. The `second-opinion` profile is reserved for a single decision check, not committee membership. |
 | A handoff receiver has to lead. `WORKBENCH_WORKER` forbids starting agents and asking the user. | A handoff briefing carries no marker. The old lead stops working on the task, leaves its checkout to the receiver, and does not wait for, verify or archive the receiver or its workspace. |
 | The `paseo` skill also documents the CLI. | Use it only on request for supported operations. It does not substitute for agent-scoped notifications or the Carbon guard. |
 

@@ -125,7 +125,47 @@ test("the default role can be projected onto a selectable Paseo model and effort
   expect(menu.find(model => model.id === lead.model)?.thinkingOptions.map(option => option.id)).toContain(lead.level);
 });
 
-test('native reviews pin the first eligible independent candidate, never the writer or parent', async () => {
+test('independent reviews exclude declared authors, including fixes and mixed batches', async () => {
+  const { pinReviews } = await import('../omp/extensions/review-routing.ts');
+  const astra = 'openai-codex/gpt-6.3-astra:high';
+  const opus = 'anthropic/claude-opus-5-5:high';
+  const neon = 'antigravity-acp-provider/gemini-4-neon:high';
+  const route = (tasks, context = 'Check the patch', available = async () => true) =>
+    pinReviews({ context, tasks }, config, available);
+  const gpt = { agent: 'reviewer-claude', task: 'Authors: gpt\nInspect the implementation' };
+  const claude = { agent: 'reviewer', task: 'Authors: Claude\r\nInspect the fix' };
+  const mixed = { ...gpt, task: 'Authors: gpt, claude\nInspect both' };
+  const noNeon = async model => model !== neon;
+  assert.deepEqual((await route([gpt, claude], undefined, noNeon)).input.tasks,
+    [{ ...gpt, model: opus }, { ...claude, model: astra }]);
+  assert.equal((await route([mixed])).input.tasks[0].model, neon);
+  assert.equal((await route([gpt, mixed], undefined, noNeon)).block, true);
+  assert.equal((await route([{ ...gpt, task: claude.task }], undefined, noNeon)).block, true);
+  assert.equal((await route([{ ...claude, task: gpt.task }], undefined, noNeon)).block, true);
+  const plan = { agent: 'plan-review', task: gpt.task };
+  assert.equal((await route([{ ...plan, model: astra }])).block, true);
+  assert.equal((await route([{ ...plan, model: opus }])).input.tasks[0].model, opus);
+  const gemini = { ...gpt, task: 'Authors: gemini\nInspect' };
+  assert.equal((await route([gemini])).block, true);
+  assert.equal((await route([{ ...gemini, model: neon }])).block, true);
+  assert.equal((await route([{ ...gemini, model: opus }])).input.tasks[0].model, opus);
+  for (const marker of ['Authors:', 'Author: gpt', 'Authors - gpt', 'Authors: gpt,', 'Authors: Sol',
+    '- Authors: gpt', '**Authors:** gpt', 'Review (Authors: gpt)',
+    '_Authors_: gpt', 'Intro\nAuthors: __gpt__', 'Intro\n`Authors: gpt`', 'Authors: gpt\n`Authors: claude`',
+    'Authors: gpt,GPT', 'Authors: gpt,claude,gemini', 'Intro\nAuthors: gpt', 'Authors: gpt\nAuthors: claude']) {
+    assert.equal((await route([{ ...gpt, task: marker }])).block, true, marker);
+  }
+  assert.equal((await route([gpt], 'Authors: gpt')).block, true);
+  assert.equal((await route([gpt], '`Authors: gpt`')).block, true);
+  assert.equal((await route([{ agent: 'reviewer', steps: [gpt.task] }])).block, true);
+  assert.equal((await route([{ agent: 'decision-check', task: '[design-risk] Choose\nAuthors: gpt' }])).block, true);
+  const metadata = 'Review\nAuthor: Claude Shannon\n authors = ["Jane"]\nauthors:\n  - name: Jane';
+  const ordinary = { agent: 'reviewer', task: metadata };
+  assert.equal((await route([ordinary], metadata)).input.tasks[0].model, neon);
+  assert.equal((await route([{ ...gpt, task: `${gpt.task}\n${metadata}` }], metadata, noNeon)).input.tasks[0].model, opus);
+});
+
+test('native reviews pin the first eligible role candidate and enforce tool restrictions', async () => {
   const { pinReviews, default: register } = await import('../omp/extensions/review-routing.ts');
   const policy = config;
   const astra = 'openai-codex/gpt-6.3-astra:high';

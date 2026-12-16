@@ -35,6 +35,8 @@ The [workbench](../omp/skills/omp-paseo-workbench/SKILL.md) uses a read-only pla
 
 **Select the reviewer by the actual author, including model switches.** For a GPT or Gemini plan, pin Opus; for a Claude plan, pin Neon or enabled Astra. For a GPT diff use `reviewer-claude`; for a Claude diff use `reviewer`. For a Gemini diff pin Opus or enabled Astra. For mixed authors, pick an uninvolved family or split the review. The [routing extension](../omp/extensions/review-routing.ts) selects one eligible model before dispatch and prevents a silent retry on another model. A quota notice or a review by an author does not count. Check the model that actually answered.
 
+For independent native reviews put `Authors: gpt` on the first line of each item's `task`, not in `context` or `steps`. List the actual families once each, for example `Authors: gpt,claude` after a Claude lead fixes GPT code. The guard excludes declared authors even when the preferred reviewer is unavailable. It cannot infer authorship. Recheck the actual contributors after fixes. Ordinary reviews without a declaration still run but do not establish independence.
+
 ## Fallback chains
 
 Ordinary sessions can move to another subscription. Entries carry no effort, so the current level follows the switch. A model key takes priority over a role key. For example, Astra at low effort goes to Haiku then Hydrogen; other Astra sessions go to Opus then Neon. Neon at high uses Astra then Sonnet, while its xhigh chain tries Opus first. A `judge` entry keeps the built-in judge candidates out. The exact chains are in [config.yml](../omp/config.yml).
@@ -49,7 +51,7 @@ Automatic final-answer review is off. The separate [decision check](../omp/skill
 
 ## Compaction
 
-The target is 300,000 input tokens with 48,000 recent tokens retained. Astra has a fixed `f300000` override. `extendedContext` can incur premium pricing. If you pay by token, review the setting before applying; omitting the key does not clear a previous value.
+The trigger is 300,000 input tokens. Astra has a fixed `f300000` override. The 48,000 recent tokens are a target, not a guarantee: OpenAI remote compaction can replace raw turns in model context even when they remain visible in the transcript. Record dispatches and decisions as they happen. `extendedContext` can incur premium pricing. If you pay by token, review the setting before applying; omitting the key does not clear a previous value.
 
 ## Things that are easy to get wrong
 

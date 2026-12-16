@@ -4,8 +4,8 @@ import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
-type Task = { agent?: string; model?: string; task?: string; tools?: string[]; steps?: unknown };
-type Input = Task & { tasks?: Task[] };
+type Task = { agent?: string; model?: string; task?: string; tools?: string[]; steps?: string[] };
+type Input = Task & { context?: string; tasks?: Task[] };
 type Review = "reviewer" | "reviewer-claude" | "plan-review" | "decision-check";
 type Policy = { modelRoles: Record<string, string>; disabledProviders?: string[]; retry: { usageReservePct: number } };
 
@@ -29,6 +29,25 @@ function allowed(agent: Review, model: string) {
     (model === opus && agent !== "reviewer");
 }
 
+// Only a per-item declaration describes the work under review. The lead may not have written it.
+const reviewerByFamily = new Map([["gpt", astra], ["claude", opus], ["gemini", neon]]);
+// Outside the reserved first line, a quoted manifest's authors key is not a declaration.
+const authorMarker = /(?<![\p{L}\p{N}])authors?[ \t*_`]*[:=-][ \t*_`]*(?:gpt|claude|gemini)(?=[ \t*_`]*(?:$|[,;.)\]]))/imu;
+function authorExclusions(input: Input, task: Task) {
+  if (authorMarker.test(input.context ?? "") || task.steps?.some(step => authorMarker.test(step))) return null;
+  const text = task.task?.trimStart() ?? "";
+  const line = /^Authors:([^\r\n]*)/i.exec(text);
+  if (!line) return authorMarker.test(text) ? null : undefined;
+  if (task.steps || authorMarker.test(text.slice(line[0].length))) return null;
+  const excluded = new Set<string>();
+  for (const name of line[1].split(",")) {
+    const model = reviewerByFamily.get(name.trim().toLowerCase());
+    if (!model || excluded.has(model)) return null;
+    excluded.add(model);
+  }
+  return excluded;
+}
+
 export async function pinReviews(input: Input, policy: Policy, available: (model: string) => Promise<boolean>) {
   const tasks = input.tasks ?? [input];
   const pinned = [];
@@ -45,6 +64,16 @@ export async function pinReviews(input: Input, policy: Policy, available: (model
     if (input.tools?.length || task.tools?.length) {
       return { block: true, reason: `${agent} cannot receive extra tools.` };
     }
+    const excluded = authorExclusions(input, task);
+    if (excluded === null || (excluded && agent === "decision-check")) {
+      return { block: true, reason: "Put one Authors: gpt,claude,gemini list (actual families only) first in each review task, not in context, steps or advice." };
+    }
+    if (excluded?.size === reviewerByFamily.size) {
+      return { block: true, reason: "All reviewer families contributed. Split the review by author." };
+    }
+    if (excluded?.has(neon) && !task.model) {
+      return { block: true, reason: "Pin a non-author model for Gemini-authored work." };
+    }
     if (agent === "plan-review" && !task.model) {
       return { block: true, reason: "Pin a non-author model for plan-review: Opus for GPT or Gemini, Neon for Claude (Astra if eligible and Neon unavailable)." };
     }
@@ -54,6 +83,7 @@ export async function pinReviews(input: Input, policy: Policy, available: (model
     for (const candidate of candidates) {
       // An explicit pin (notably for Gemini-authored work) must never be substituted.
       if (task.model !== undefined && task.model !== candidate) continue;
+      if (excluded?.has(candidate)) continue;
       if (policy.disabledProviders?.includes(candidate.split("/", 1)[0])) continue;
       if (allowed(agent, candidate) && await available(candidate)) {
         model = candidate;

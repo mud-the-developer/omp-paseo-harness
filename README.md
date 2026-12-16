@@ -118,7 +118,7 @@ Rechecked with OMP 19.4.3 and Paseo 0.19.1: the installer was applied to a scrat
 
 Not checked:
 
-- Whether the harness rules change model behavior. The tests cover that the right block is injected, nothing more.
+- The effect of most harness rules. A [small comparison](docs/model-harness.md#why-these-rules) tested only Astra's instruction to announce a change of method or scope. Automated tests check which block is injected.
 - Running out of Claude or Codex quota for real. Only Gemini ran out.
 - A response from Gemini 4 Hydrogen. It was added after the Gemini quota was gone.
 - Applying the installer to a home directory that is in use. The tests apply it to temporary directories. On the source workstation only a dry run of an earlier installer was made: it reported the config values, the rules, the extension and the Paseo settings as already present, and would have added two instruction blocks.

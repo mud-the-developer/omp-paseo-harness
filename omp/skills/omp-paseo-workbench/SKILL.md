@@ -11,7 +11,7 @@ description: Read before staged work, delegation, review or managing Paseo agent
 
 Follow OMP delegation rules: `scout` discovers, `sonic` handles mechanical work, `task` implements. Leave models and effort unset. A builder is optional.
 
-At most four live workers including queued/resumed. Read [native rules](references/native.md) before parallel writes, uncertain retries/replacements or isolated integration. Before compaction record handles, decisions, Carbon use and next action.
+At most four live workers including queued/resumed. Read [native rules](references/native.md) before parallel writes, uncertain retries/replacements or isolated integration. Record handles at dispatch and update decisions, Carbon use and next action as they change. After compaction recover them before retrying; visible history may not be in model context.
 
 ## Staged work
 
@@ -21,13 +21,13 @@ Stage open designs, multiple subsystems or material risk at any size. Quote acce
 
 Independent final diff review is mandatory for staged work, including direct edits and the exception above. Otherwise review only on request; verify directly and disclose absent review.
 
-Establish actual authors and hops, not just the lead. Use native `task`:
+Establish actual authors and model switches, including the lead if it edited the work. For each independent native `task` review, start the item's `task` text with a line like `Authors: gpt,claude`. List only contributing families (`gpt`, `claude`, `gemini`), once each. Refresh after fixes. Never put it in shared `context`, `steps` or advice. Split the patch if all families contributed.
 
 - `plan-review`: pin `anthropic/claude-opus-5-5:high` for GPT/Gemini plans. For Claude pin `antigravity-acp-provider/gemini-4-neon:high`; alternative `openai-codex/gpt-6.3-astra:high` only when GPT is enabled.
 - Diff: GPT → `reviewer-claude` (Neon then Opus); Claude → `reviewer` (Neon then enabled Astra). Only here omit `model`: the extension pins the first eligible candidate.
 - Gemini diff: pin `reviewer-claude` to Opus or `reviewer` to enabled Astra. Mixed: pin an uninvolved family (Neon for GPT+Claude) or split by author. Use exact selectors above.
 
-Verify reviewer and hops. Quota notices and same-family results are not verdicts. Retry fresh only with an unused eligible pin (Neon may check non-Gemini plans), else report missing review.
+Verify actual authors, reviewer and model switches. The guard checks declarations, not provenance. For unmarked native reviews or unknown authors report “independence not established”. Neither these nor quota notices or same-family results count. Retry fresh only with an unused eligible pin (Neon may check non-Gemini plans), else report missing review.
 
 Give scope, criteria, decisions, prior findings and exact patch including new files (`git://diff` in target checkout or `pr://<N>/diff`; scoped patch for nested/shared trees). No shell. Require severity, location, evidence and fix. Separate unrelated issues; criteria override exclusions. Verdict first unless structured order applies.
 

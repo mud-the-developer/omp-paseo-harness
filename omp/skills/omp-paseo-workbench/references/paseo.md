@@ -10,5 +10,5 @@ For your own workspace omit `workspaceId`. Keep one writer per checkout, includi
 
 A Paseo agent's result arrives as a new message after your turn ends. When blocked on it, say only what is pending and end your turn instead of polling. Verify its result yourself, then archive agents you created unless the user asks to keep one. First check what archiving stops, archives or removes: it interrupts a running agent, archives its subagents and drops its queued messages. Never archive a workspace. Report which profile did each stage.
 
-- An advisor or committee (`paseo-advisor`, `paseo-committee`) runs only on request. Add the skill's no-edits suffix and archive after reporting the result unless asked to keep the agents.
+- An advisor or committee (`paseo-advisor`, `paseo-committee`) runs only on request, never instead of mandatory review. Do not use `second-opinion` as a committee seat. Add the skill's no-edits suffix and archive after reporting the result unless asked to keep the agents.
 - A handoff (`paseo-handoff`) gives the task away: write its briefing without `WORKBENCH_WORKER` so the receiver can lead, stop working on that task and leave its checkout to the receiver. Do not wait for, verify or archive the receiver or its workspace.

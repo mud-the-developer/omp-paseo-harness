@@ -9,7 +9,7 @@ import { basename, dirname, isAbsolute, join } from "node:path";
 const adapterPin = "18a825d6b8fe267145d241414f15652e33cbbdb966a35988966d5d972d451c3a";
 const reviewFiles = {
   ".omp/agent/review.yml": "1440ad4cd3a56b8946ab708b404dfc2309ae184e082d07fd341141cfe0e279ba",
-  ".omp/agent/extensions/review-routing.ts": "9f05e4d747669162230d66dc4505fae34907fe727454818f8ad0abda18f5db42",
+  ".omp/agent/extensions/review-routing.ts": "ef8dd248f89e9b5e8f096074e25e1eb4982e5e5d81d6ce5cc71f02076e11932a",
   ".omp/agent/extensions/model-harness.ts": "78db73ba19ee14b2153c867f3aea6f13245e2096bf3397a4df67c9ceafa1c204",
 };
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
