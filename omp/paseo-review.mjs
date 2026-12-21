@@ -1,21 +1,22 @@
-// Paseo 0.20.1 appends a session-specific extension. OMP's trusted mode accepts only
+// Paseo appends a session-specific extension. OMP's trusted mode accepts only
 // explicit files, never a project extension or plugin discovered in the checkout.
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
 
-// npm omp-antigravity-acp-provider@0.3.9, unmodified package/extension tree.
-const adapterPin = "18a825d6b8fe267145d241414f15652e33cbbdb966a35988966d5d972d451c3a";
-const reviewFiles = {
+// npm omp-antigravity-acp-provider@0.4.4 package/extension tree after the harness patch
+// omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch.
+export const adapterPin = "5425cb91779da39b4da3c68b7aab0155ca225ff7b3f1c17c434a4db0aa73acf5";
+export const reviewFiles = {
   ".omp/agent/review.yml": "1440ad4cd3a56b8946ab708b404dfc2309ae184e082d07fd341141cfe0e279ba",
-  ".omp/agent/extensions/review-routing.ts": "ef8dd248f89e9b5e8f096074e25e1eb4982e5e5d81d6ce5cc71f02076e11932a",
-  ".omp/agent/extensions/model-harness.ts": "78db73ba19ee14b2153c867f3aea6f13245e2096bf3397a4df67c9ceafa1c204",
+  ".omp/agent/extensions/review-routing.ts": "20a35609335c2604490c3dcc699e39a8fb79fb9ce6ce24da0ce68e2492c28285",
+  ".omp/agent/extensions/model-harness.ts": "854bc69b94fc6aaa2689dd500a56e57f9c1335211b63da16c408b285a0125e28",
 };
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
 // Cover all adapter modules, including its bundled runtime.
-function adapterDigest(dir) {
+export function adapterDigest(dir) {
   const hash = createHash("sha256");
   for (const name of readdirSync(dir, { recursive: true }).sort()) {
     const file = join(dir, name);
@@ -36,7 +37,7 @@ async function optionalAdapter(home) {
     if (error.code === "ENOENT") return;
     throw error;
   }
-  if (adapterDigest(root) !== adapterPin) throw new Error("Paseo reviews require the unmodified omp-antigravity-acp-provider 0.3.9");
+  if (adapterDigest(root) !== adapterPin) throw new Error("Paseo reviews require omp-antigravity-acp-provider 0.4.4 with the harness patch. Run bun install --cwd ~/.omp/plugins --ignore-scripts --omit=peer with OMP closed.");
   const { loadAdapterConfig } = await import(join(root, "adapter-config.ts"));
   const { loadToolPolicy } = await import(join(root, "tool-policy.ts"));
   const state = join(home, ".omp/agent/antigravity-acp-provider");

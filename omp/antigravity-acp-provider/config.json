@@ -1,3 +1,5 @@
 {
+  "runtimeSource": "cli",
+  "permissions": "follow",
   "nativeTools": "disabled"
 }

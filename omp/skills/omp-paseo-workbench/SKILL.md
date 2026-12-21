@@ -23,11 +23,11 @@ Independent final diff review is mandatory for staged work, including direct edi
 
 Establish actual authors and model switches, including the lead if it edited the work. For each independent native `task` review, start the item's `task` text with a line like `Authors: gpt,claude`. List only contributing families (`gpt`, `claude`, `gemini`), once each. Refresh after fixes. Never put it in shared `context`, `steps` or advice. Split the patch if all families contributed.
 
-- `plan-review`: pin `anthropic/claude-opus-5-5:high` for GPT/Gemini plans. For Claude pin `antigravity-acp-provider/gemini-4-neon:high`; alternative `openai-codex/gpt-6.3-astra:high` only when GPT is enabled.
-- Diff: GPT → `reviewer-claude` (Neon then Opus); Claude → `reviewer` (Neon then enabled Astra). Only here omit `model`: the extension pins the first eligible candidate.
-- Gemini diff: pin `reviewer-claude` to Opus or `reviewer` to enabled Astra. Mixed: pin an uninvolved family (Neon for GPT+Claude) or split by author. Use exact selectors above.
+- `plan-review`: pin `anthropic/claude-opus-5-5:high` for GPT/Gemini plans. For Claude pin `antigravity-acp-provider/gemini-helium:xhigh`; alternative `openai-codex/gpt-6.3-astra:high` only when GPT is enabled.
+- Diff: GPT → `reviewer-claude` (Helium then Opus); Claude → `reviewer` (Helium then enabled Astra). Only here omit `model`: the extension pins the first eligible candidate.
+- Gemini diff: pin `reviewer-claude` to Opus or `reviewer` to enabled Astra. Mixed: pin an uninvolved family (Helium for GPT+Claude) or split by author. Use exact selectors above.
 
-Verify actual authors, reviewer and model switches. The guard checks declarations, not provenance. For unmarked native reviews or unknown authors report “independence not established”. Neither these nor quota notices or same-family results count. Retry fresh only with an unused eligible pin (Neon may check non-Gemini plans), else report missing review.
+Verify actual authors, reviewer and model switches. The guard checks declarations, not provenance. For unmarked native reviews or unknown authors report “independence not established”. Neither these nor quota notices or same-family results count. Retry fresh only with an unused eligible pin (Helium may check non-Gemini plans), else report missing review.
 
 Give scope, criteria, decisions, prior findings and exact patch including new files (`git://diff` in target checkout or `pr://<N>/diff`; scoped patch for nested/shared trees). No shell. Require severity, location, evidence and fix. Separate unrelated issues; criteria override exclusions. Verdict first unless structured order applies.
 
@@ -35,7 +35,7 @@ Return defects to builder or reselect by author after own fixes. Re-review final
 
 ## Optional decision check
 
-Off by default. Lead only, once across interfaces and handoffs, only for costly design risk, two failed fixes of one defect or conflicting diagnoses. Read [decision rules](references/decision.md) first. Carbon never replaces review or backs up Neon.
+Off by default. Lead only, once across interfaces and handoffs, only for costly design risk, two failed fixes of one defect or conflicting diagnoses. Read [decision rules](references/decision.md) first. Carbon never replaces review or backs up Helium.
 
 ## Brief
 

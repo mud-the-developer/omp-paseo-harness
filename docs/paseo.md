@@ -1,8 +1,10 @@
-# Paseo: profiles, the delegation rule, Paseo's skills and the usage plugin
+# Paseo: profiles, the delegation rule, Paseo's skills and plugins
 
 [README](../README.md) · [Routing](routing.md) · [Model harness](model-harness.md) · [Gemini route](gemini-acp.md)
 
-[Paseo](https://github.com/getpaseo/paseo) starts OMP with its existing logins. The installer renders the [profile template](../paseo/config.json) for Paseo 0.20.1. Measurements and plugin observations below from 0.18.2 and 0.19.1 describe earlier configurations, not the current defaults.
+[Paseo](https://github.com/getpaseo/paseo) starts OMP with its existing logins. The installer renders the [profile template](../paseo/config.json) for Paseo 0.22.1; `paseo-profiles` and `paseo-skills` are its two Paseo features. Measurements and plugin observations below from 0.18.2 and 0.19.1 describe earlier configurations, not the current defaults.
+
+After `paseo reload`, `bun scripts/install.mjs --audit` runs `paseo provider ls --json` and fails unless `omp`, `omp-lead` and `omp-review` are `available`. When no daemon answers, it notes that the check was skipped.
 
 ## What gets merged into `~/.paseo/config.json`
 
@@ -14,8 +16,8 @@
 | `agents.providers.omp-review` | Isolated OMP launcher | No Paseo tools, model fallback, context promotion or project tool discovery. |
 | `agents.skills.selection` | `custom`: `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff` | Records which of Paseo's bundled skills this setup uses. It replaces a selection you have and copies no skill. See [Installing the skills](#installing-the-skills). |
 | `daemon.mcp.injectIntoAgents` | `true` | Gives agents the Paseo tools (`list_profiles`, `create_agent`, …). Off by default. |
-| `daemon.agentProfiles` | Six profiles | See below. |
-| `pluginsEnabled` | `true` | Needed for the usage plugin. |
+| `daemon.agentProfiles` | Six profiles, four without the Gemini route | See below. |
+| `pluginsEnabled` | `true` | Lets Paseo load plugins such as the optional usage plugin. |
 
 Paseo writes this file itself, so the installer merges into it and does not replace it. Run `paseo reload` afterwards. A reload applied provider and profile changes here. Whether `daemon.mcp.injectIntoAgents` takes effect without a daemon restart was not checked.
 
@@ -24,12 +26,13 @@ Paseo writes this file itself, so the installer merges into it and does not repl
 | Profile | Model | Thinking | Notes the lead reads |
 | --- | --- | --- | --- |
 | `plan` | Opus 5.5 | medium | Coordination via `omp-lead` |
-| `plan-review` | Opus 5.5 | high | Independent review for GPT or Gemini plans; also GPT diffs if Neon is unavailable |
+| `plan-review` | Opus 5.5 | high | Read-only design check for GPT or Gemini plans; review for Claude plans |
 | `build` | Astra 6.3 | medium | Bounded implementation |
-| `review` | Gemini 4 Neon | high | Claude plans and GPT or Claude diffs, including quick checks on request |
+| `review` | Gemini Helium | xhigh | Claude plans and GPT or Claude diffs, including quick checks on request |
 | `second-opinion` | Gemini 4 Carbon | high | One qualifying decision, never routine review or fallback |
 | `quick` | Astra 6.3 | low | Lookups, summaries and mechanical tasks |
 
+- **Without the Gemini route** (`--without gemini`) the installer leaves out `review` and `second-opinion`, because no other single model is independent of both GPT and Claude authors, and removes the exact ones an earlier install wrote. Reviews then run natively: Astra for Claude-authored work, Opus for GPT-authored work. The notes of `plan` and `plan-review` say so. Your own profiles stay.
 - **Paseo does not apply a profile by itself.** A profile is a named bundle an agent reads with `list_profiles`. When the user requests a Paseo agent or a handoff, the lead uses the profile the user names or chooses one by its `notes`. Automatic delegation does not use these profiles.
 - **Profiles are concrete at launch.** The installer resolves OMP roles; it does not ask which accounts are logged in. With `--gpt off`, `build` uses Opus and `quick` uses Haiku. `plan-review`, `review` and `second-opinion` use `omp-review`. Check `runtimeInfo.model` rather than assuming the label is proof of the reviewer.
 - **No profile sets a mode.** An unattended agent cannot answer a permission prompt, so the skill sets a mode only when a profile names one.
@@ -156,66 +159,61 @@ Checked on Paseo 0.18.2: `https://<name>/api/health` answered 200 with a valid c
 
 ## Usage plugin
 
-[`paseo/plugins/omp-usage`](../paseo/plugins/omp-usage/) adds two sources to Paseo's usage list by running `omp usage --json`:
+The usage plugin moved to its own repository, [paseo-omp-usage](https://github.com/mud-the-developer/paseo-omp-usage), and this one no longer ships it. It adds two sources to Paseo's usage list by running `omp usage --json`:
 
 - **Codex (OMP)**: one row per Codex login. Paseo's own Codex source groups logins by ChatGPT account ID, so logins that share an account ID share a row, and it shows nothing for an OMP agent because it looks for `openai/` model IDs while OMP's start with `openai-codex/`.
 - **Antigravity (OMP)**: the Gemini quota, which Paseo 0.18.2 does not list at all. Paseo 0.19.1's changelog adds Antigravity quota to the usage list; with Paseo's own `antigravity` provider switched off, `paseo usage --refresh` on 0.19.1 showed no Antigravity row besides this plugin's.
 
 ```sh
 paseo reload                                   # after pluginsEnabled is set
-paseo plugin install "$PWD/paseo/plugins/omp-usage"
+paseo plugin install https://github.com/mud-the-developer/paseo-omp-usage.git --ref b23bdb07071dcee78abc32961ee1bc11d4419e96
 paseo usage --refresh
 ```
 
-- The daemon reads the plugin from this checkout and does not copy it. Reinstall after moving the repository, and run `paseo plugin reload omp-usage` after editing it.
+- An install from this checkout's former `paseo/plugins/omp-usage` folder points at a folder that is gone. Run `paseo plugin remove omp-usage`, then the install command above. The plugin id stays `omp-usage`.
 - The plugin reads no credential file. OMP asks each vendor with its own logins.
 - `omp usage` runs at most once a minute, and a failure is reused for a minute too, so values can be a minute old.
 - The built-in `Codex` row repeats one of the `Codex (OMP)` rows and cannot be turned off from a plugin. *From source:* its card can be hidden in the app's usage menu; this was not tried.
 - The Antigravity row has no account name, because `omp usage --json` reports no email for that login.
-- The row icons are copies of the ones Paseo ships, under its [Apache-2.0 license](../paseo/plugins/omp-usage/icons/LICENSE.paseo.txt).
+- The row icons are copies of the ones Paseo ships, under its Apache-2.0 license, which the plugin's repository carries.
 
-Checked with `paseo usage` and `paseo usage --agent`. On Paseo 0.19.1 the plugin loaded in a scratch home without logins; its rows were not checked there. Not checked: the app's screen, and behavior after a daemon restart. The tests cover the quota reshaping in `server/quota-windows.mjs`; `index.server.ts` needs the Paseo SDK and is not loaded by them.
+These observations were made while the plugin lived here: checked with `paseo usage` and `paseo usage --agent`; on Paseo 0.19.1 it loaded in a scratch home without logins. This repository no longer tests it.
 
 ## Community plugins next to this setup
 
-Eight plugins from the [Paseo plugin registry](https://plugins.paseo.sh/index.json) were tried on Paseo 0.18.2 with every agent on the bundled `omp` provider (OMP 19.2.1). This repository does not install them. A plugin's server code runs unsandboxed as the daemon user and can read the OMP login store, so read the pinned source before you install one.
+Eight plugins from the [Paseo plugin registry](https://plugins.paseo.sh/index.json) were tried on Paseo 0.18.2 with every agent on the bundled `omp` provider (OMP 19.2.1). Seven are described here; the eighth, a side-thread plugin, is not covered. This repository does not install them. A plugin's server code runs unsandboxed as the daemon user and can read the OMP login store, so read the pinned source before you install one.
 
 | Registry ID | What happened |
 | --- | --- |
 | `omercnet/omp` | Loads. It registers a second provider, `omp-plugin`, and keeps it hidden until it is configured; `paseo provider ls` did not change. Leave it off, because the profiles and the delegation rule assume the bundled provider. |
 | `po-trottier/omp-roles` | Loads. `/switch @<role>` sent to an `omp` agent changed Paseo's model field for each of the ten roles. A role without a thinking level keeps the level the session had. |
 | `panrafal/agents-history`, `opennavo/phone-notify` | Do not install as published. The 0.18.2 plugin compiler stops with `Could not resolve type dependency "@getpaseo/client"` on a type-only import. Taking the same types from `@getpaseo/plugin/server` fixes it ([the pull request for agents-history](https://github.com/panrafal/paseo-plugins/pull/16)); both then load from a patched local folder. |
-| `moyf/sidechat` | Loads and answers, with four local patches. `/btw` promises an advice-only thread, but it looks for a session mode named like `plan` or `read`. The `omp` provider has `full`, `write` and `ask`, so the thread started in `full`, where tools run without asking; the patch passes `ask` for `omp`, where reads stay free and write and exec tools need approval. After a plugin reload, a first `/btw` sent before the panel was opened archived every saved thread; the patch loads saved threads first. A follow-up that stopped at an approval prompt left the request pending on a thread that stayed open; the patch denies it. The fourth patch adds two settings that name a Paseo agent profile for new `/btw` and `/side` threads. |
 | `sm1ee/session-janitor` | Loads in preview. Its automatic cleanup deletes sessions for good and was left off. Deleting one agent by hand removed Paseo's record of it and left the OMP session file. |
 | `geoqiao/math-renderer`, `tomgrin10/vitals` | Load. The vitals agent tool is attached only for the `claude` and `codex` providers, so `omp` agents do not get it. |
 
-On Paseo 0.19.1 with OMP 19.4.3, all eight were installed again from the registry, unpatched, into a scratch home that held this repository's configuration. `panrafal/agents-history` and `opennavo/phone-notify` still stopped with the same `@getpaseo/client` error, and the other six loaded. The registry served `moyf/sidechat` at `e1ce602`, three commits behind its repository. On the source workstation, the patched agents-history and the four sidechat patches, carried onto sidechat's `7b1842f`, load on 0.19.1. The behavior in the table was not rerun on 0.19.1.
+On Paseo 0.19.1 with OMP 19.4.3, all eight were installed again from the registry, unpatched, into a scratch home that held this repository's configuration. `panrafal/agents-history` and `opennavo/phone-notify` still stopped with the same `@getpaseo/client` error, and the other six loaded. The patched agents-history loads on 0.19.1. The behavior in the table was not rerun on 0.19.1.
 
 - No plugin registers a usage source, and the rows of `paseo usage` did not change.
 - `opennavo/phone-notify` posts to Expo itself at every turn end, failure and permission request of a top-level agent. It does not check whether a client is in focus or the app's per-plugin mute, and Paseo's own push covers the same turns. A lead that delegates ends a turn when it starts an agent and again when the result arrives, so one staged task ends the lead's turn four times or more, and each end is a push. In one day the plugin sent 131 pushes and Paseo's own notifications 62; neither sent one for a sub-agent's turn. It was removed on the workstation this comes from.
 - The settings screen of `omercnet/omp` runs `omp config set` and `omp update` when you press its buttons. That edits the `config.yml` this installer manages, and it replaces the OMP binary.
-- *From source:* Paseo's composer prefers a plugin's slash command over a provider command of the same name. The `omp` provider lists `switch` but not `btw` or `fork`, so sidechat's commands hide nothing.
-- A sidechat thread is one more session on the model Paseo recorded for the main session, started at the provider's default thinking level. The panel can pick another model for a tab, but the slash commands always follow the main session. With the profile settings from the local patch, a profile sets the provider, model and thinking level instead. With both settings on a Haiku `low` profile and the main session on another model, `/btw` and `/side` started on Haiku at `low`, a follow-up reused the thread, and an unknown profile id failed the question without creating an agent. A pinned `/side` thread on the main session's provider starts in the main session's mode; an idle one was replaced after the main session moved from `full` to `ask`. A question sent while the thread is running still joins that turn in its old mode, and a profile on another provider uses its own mode (*from source*).
-- `/fork` passes no session mode, so the fork starts in the provider's default, `full`, whatever the main session uses. It hands over user and assistant text only.
+- *From source:* Paseo's composer prefers a plugin's slash command over a provider command of the same name.
 - `omercnet/omp` can write a project's `.omp/config.yml` as well as the global one; a write to a throwaway project left the global `config.yml` untouched.
 - The plugins add nothing to an `omp` agent's prompt. With all eight off and then on, the same one-turn prompt read the same number of tokens from the prompt cache and had the same system prompt digest and tool list. The only hooks that change a session-open request belong to `omercnet/omp` and `tomgrin10/vitals`, and both skip the bundled `omp` provider.
-- A new sidechat thread or a fork pays for a fresh OMP session. On Haiku 5.5 with a short, cached main session, OMP's price estimate for a new `/btw`, `/side` or `/fork` was seven to eight times that of the same question asked in the main session. Most of the difference was cache writes: about 45,000 prompt tokens, 18,000 of them written to the cache. A follow-up in an open thread cost about the same as asking the main session, so reusing a thread is the saving. `/btw` and `/side` pass at most eight recent messages cut to 1,500 characters each, so they missed text at the end of longer answers that `/fork` saw.
-- What a new session writes to the cache is the project's context and the first message. *From source:* OMP 19.2.1 marks its Anthropic cache breakpoints after the tool list, before the `<project-context>` part of the system prompt and on two messages. A project's instruction files, memory text and MCP instructions are therefore cached in one piece with the first user message. A top-level session opened with an identical first message read 15,042 more tokens from the cache; a different first message rewrites that piece. Sessions that another agent creates never match, because Paseo appends a tag with a fresh `message-id` to the prompt: sub-agents given the same prompt each wrote about 16,000 tokens. No OMP setting moves the breakpoint, so the levers are a shorter project context and a cheaper model for side threads.
+- A side question asked in a fresh OMP session costs a new session. On Haiku 5.5 with a short, cached main session, OMP's price estimate for it was seven to eight times that of the same question asked in the main session. Most of the difference was cache writes: about 45,000 prompt tokens, 18,000 of them written to the cache. A follow-up in an open session cost about the same as asking the main session, so reusing a session is the saving.
+- What a new session writes to the cache is the project's context and the first message. *From source:* OMP 19.2.1 marks its Anthropic cache breakpoints after the tool list, before the `<project-context>` part of the system prompt and on two messages. A project's instruction files, memory text and MCP instructions are therefore cached in one piece with the first user message. A top-level session opened with an identical first message read 15,042 more tokens from the cache; a different first message rewrites that piece. Sessions that another agent creates never match, because Paseo appends a tag with a fresh `message-id` to the prompt: sub-agents given the same prompt each wrote about 16,000 tokens. No OMP setting moves the breakpoint, so the levers are a shorter project context and a cheaper model for side questions.
 - Thinking `high` added about 300 output tokens to a one-sentence side question. With the same prompt and the same injected context, three fresh Haiku sessions at `low` produced 274, 371 and 616 output tokens and three at `high` produced 568, 738 and 833. That difference is about 5% of the estimated cost of the cache write in the same session. Questions that need long reasoning were not measured.
 - Each plugin runs in its own node process. The eight took 74 to 126 MB of proportional memory each, 754 MB together, and no measurable CPU when idle except `omercnet/omp` at 0.3% while the app was open.
 
-Checked with `paseo plugin ls`, the plugin logs, each plugin's RPC and throwaway `omp` agents: `/btw`, `/side` and their follow-ups, approval prompts in a side thread, a plugin reload, a profile set for side threads, every role switch, ranked and regex history search, restoring an archived agent, the read-only calls of `omercnet/omp`, a push for a finished turn and for a permission request, and none with the plugin switched off. `/fork` was run by calling the plugin's registered handler, and from the app's composer by hand. The app's screens and phone delivery were checked by eye, except the two profile fields added to sidechat's settings. Not checked: the automatic cleanup, the buttons of `omercnet/omp` that change the global configuration, the binary or the logins, and behavior after a daemon restart.
+Checked with `paseo plugin ls`, the plugin logs, each plugin's RPC and throwaway `omp` agents: a plugin reload, every role switch, ranked and regex history search, restoring an archived agent, the read-only calls of `omercnet/omp`, a push for a finished turn and for a permission request, and none with the plugin switched off. The app's screens and phone delivery were checked by eye. Not checked: the automatic cleanup, the buttons of `omercnet/omp` that change the global configuration, the binary or the logins, and behavior after a daemon restart.
 
 ### Historical plugin settings
 
 This repository installs no plugin and writes no plugin setting. Install a plugin with `paseo plugin install <registry id>` after reading its source, and change its settings on its own screen in the Paseo app. *From source:* the daemon stores what that screen saves in `~/.paseo/plugin-settings/<plugin id>/`, one JSON file per group of settings with a schema `version` and the `values`. It does not tell a running plugin about a file edited by hand, so if you write the file directly, run `paseo plugin reload <plugin id>` afterwards, and do not write a file whose `version` differs from the one the plugin saves.
 
-These settings describe the older plugin experiments above. This harness does not install a side-thread plugin, pin a side model or register `/side`. In particular, `quick` no longer means Haiku unless Codex is off.
+These settings describe the older plugin experiments above. This harness does not install a side-thread plugin or pin a side model.
 
 | Plugin | Setting on its screen | Value | Why |
 | --- | --- | --- | --- |
-| `moyf/sidechat` | Profile for /btw threads, Profile for /side threads | `quick` | A new side thread starts on Haiku at `low` instead of the main session's model. The two fields exist only with the fourth local patch in the table above. |
-| `moyf/sidechat` | Auto-archive idle threads, Idle archive after (minutes) | On, `1` | A thread reads the main session's recent messages once, when it starts, and a follow-up in the same thread gets none (*from source*). Archiving an idle thread after a minute makes the next question start a new thread with the current context, at the price of a new session each time. Set on the day this was written; a thread being archived this way has not been observed yet. |
 | `omercnet/omp` | Composer buttons | Memory off; MCP, Hub and Quota on | The Memory button shows OMP's own memory store, which that workstation does not use. |
 
 `sm1ee/session-janitor` keeps its automatic cleanup off, which is its default. The other plugins run with their defaults.

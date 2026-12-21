@@ -17,7 +17,7 @@
         "provider": "omp-review",
         "model": "anthropic/claude-opus-5-5",
         "thinkingOptionId": "high",
-        "notes": "Read-only Opus for GPT/Gemini plans or GPT diffs without Neon. Never for a Claude author."
+        "notes": "Read-only design check for GPT or Gemini plans. Use review for Claude."
       },
       {
         "id": "build",

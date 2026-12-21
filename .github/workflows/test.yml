@@ -13,7 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The update test installs the last published harness from history.
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
+      # Tests seed the adapter from the patched copy this installs.
+      - run: bun install --ignore-scripts
       - run: bun test

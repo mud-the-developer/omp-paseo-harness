@@ -11,7 +11,7 @@
         "https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices",
         "https://deploymentsafety.openai.com/gpt-6-3-astra",
         "https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json",
-        "OMP 19.4.8 src/tools/eval.ts (eval.autoBackground.enabled)",
+        "OMP CHANGELOG 19.4.10 (eval.autoBackground.* removed; bash and eval share a 60-second foreground window)",
         "local session telemetry"
       ],
       "heading": "GPT Astra",
@@ -40,7 +40,7 @@
       },
       "sources": [
         "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2#finish-the-whole-task",
-        "Anthropic Prompting Claude Opus 5 / 5.5"
+        "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5#unattended-agentic-runs"
       ],
       "heading": "Model Harness (Claude)",
       "rules": [
@@ -58,11 +58,12 @@
         ],
         "models": [
           "gemini-4-*",
+          "gemini-helium*",
           "gemini-3*"
         ]
       },
       "sources": [
-        "Google Gemini Prompting Strategies (Agentic Workflows)",
+        "https://antigravity.google/docs/learn/prompting",
         "local session telemetry"
       ],
       "heading": "Model Harness (Gemini)",

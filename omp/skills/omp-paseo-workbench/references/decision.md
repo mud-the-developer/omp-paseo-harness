@@ -1,6 +1,6 @@
 # Carbon decision check
 
-Only the lead may spend one attempt across phases, follow-ups, compaction, handoffs and both interfaces. Record it before dispatch. Do not resume, retry or repeat it in Paseo. If unavailable or inconclusive, report that and continue independent work. It grants no approval and neither replaces review nor backs up Neon: both share a Gemini quota.
+Only the lead may spend one attempt across phases, follow-ups, compaction, handoffs and both interfaces. Record it before dispatch. Do not resume, retry or repeat it in Paseo. If unavailable or inconclusive, report that and continue independent work. It grants no approval and neither replaces review nor backs up Helium: both share a Gemini quota.
 
 Send one native `decision-check` alone without `model`, `tools` or `steps`. Start its `task` with exactly one trigger followed by the decision:
 

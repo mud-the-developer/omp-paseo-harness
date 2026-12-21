@@ -127,30 +127,66 @@ test("the default role can be projected onto a selectable Paseo model and effort
 
 test('independent reviews exclude declared authors, including fixes and mixed batches', async () => {
   const { pinReviews } = await import('../omp/extensions/review-routing.ts');
+  const policy = config;
   const astra = 'openai-codex/gpt-6.3-astra:high';
   const opus = 'anthropic/claude-opus-5-5:high';
-  const neon = 'antigravity-acp-provider/gemini-4-neon:high';
+  const helium = 'antigravity-acp-provider/gemini-helium:xhigh';
   const route = (tasks, context = 'Check the patch', available = async () => true) =>
-    pinReviews({ context, tasks }, config, available);
+    pinReviews({ context, tasks }, policy, available);
   const gpt = { agent: 'reviewer-claude', task: 'Authors: gpt\nInspect the implementation' };
   const claude = { agent: 'reviewer', task: 'Authors: Claude\r\nInspect the fix' };
   const mixed = { ...gpt, task: 'Authors: gpt, claude\nInspect both' };
-  const noNeon = async model => model !== neon;
-  assert.deepEqual((await route([gpt, claude], undefined, noNeon)).input.tasks,
+  const noHelium = async model => model !== helium;
+  assert.deepEqual((await route([gpt, claude], undefined, noHelium)).input.tasks,
     [{ ...gpt, model: opus }, { ...claude, model: astra }]);
-  assert.equal((await route([mixed])).input.tasks[0].model, neon);
-  assert.equal((await route([gpt, mixed], undefined, noNeon)).block, true);
-  assert.equal((await route([{ ...gpt, task: claude.task }], undefined, noNeon)).block, true);
-  assert.equal((await route([{ ...claude, task: gpt.task }], undefined, noNeon)).block, true);
+  assert.equal((await route([mixed])).input.tasks[0].model, helium);
+  assert.equal((await route([gpt, mixed], undefined, noHelium)).block, true);
+  assert.equal((await route([{ ...gpt, task: claude.task }], undefined, noHelium)).block, true);
+  assert.equal((await route([{ ...claude, task: gpt.task }], undefined, noHelium)).block, true);
   const plan = { agent: 'plan-review', task: gpt.task };
   assert.equal((await route([{ ...plan, model: astra }])).block, true);
   assert.equal((await route([{ ...plan, model: opus }])).input.tasks[0].model, opus);
   const gemini = { ...gpt, task: 'Authors: gemini\nInspect' };
   assert.equal((await route([gemini])).block, true);
-  assert.equal((await route([{ ...gemini, model: neon }])).block, true);
+  assert.equal((await route([{ ...gemini, model: helium }])).block, true);
   assert.equal((await route([{ ...gemini, model: opus }])).input.tasks[0].model, opus);
+  const quoted = { ...gpt, task: `${gpt.task}\n> Author: Claude.\n{"authors":"Claude"}` };
+  assert.deepEqual((await route([{ ...quoted, steps: [] }], '> Authors: gpt', noHelium)).input.tasks,
+    [{ ...quoted, model: opus }]);
+  assert.equal((await route([{ ...gpt, steps: ['Inspect another file'] }])).block, true);
+  assert.equal((await route([{ ...gpt, task: `${quoted.task}\nAuthors: claude` }])).block, true);
+  const stages = { agent: 'reviewer', steps: ['Check inputs', 'Explain risks'] };
+  const general = [];
+  assert.deepEqual((await pinReviews({ tasks: [gpt, stages] }, policy, async () => true, i => general.push(i))).input.tasks,
+    [{ ...gpt, model: helium }, { ...stages, model: helium }]);
+  assert.deepEqual(general, [1]);
+  for (const steps of [[' '], ['Read', '\n', 'Decide'], ['Inspect', 'Authors: unknown-reviewer']]) {
+    assert.equal((await route([{ ...stages, steps }])).block, true);
+  }
+  assert.equal((await route([gpt], 'Authors:\u00a0gemini')).block, true);
+  assert.equal((await route([gpt], 'Authors:\n  - claude')).block, true);
+  assert.equal((await route([gpt], 'Authors:\n1) gemini')).block, true);
+  assert.equal((await route([{ ...stages, steps: ['Check\nAuthors:\n**gemini**'] }])).block, true);
+  for (const marker of [
+    '**Authors:**\nclaude', '- Authors:\n  - claude', 'Author:\ngemini', '`Authors:`\nclaude',
+    '## Authors:\n- `gemini`', 'Authors:\n`claude`', 'Authors:\n1. `claude`', '- Authors:',
+    'Authors: Jane, claude', 'Authors: other-family, claude', 'Author: claude-opus-5-5',
+    'Authors: anthropic/claude-opus-5-5:high',
+    'Authors: Claude Opus', 'Authors: Gemini Neon', 'Authors: GPT 6.3', "Authors: claude's fix",
+    '**Authors:**\n1. `Claude Opus`', 'Authors: Jane, Claude Opus',
+  ]) {
+    assert.equal((await route([gpt], marker)).block, true, marker);
+    assert.equal((await route([{ ...gpt, task: `${gpt.task}\n${marker}` }], undefined, noHelium)).block, true, marker);
+    assert.equal((await route([{ ...stages, steps: [marker] }])).block, true, marker);
+  }
   for (const marker of ['Authors:', 'Author: gpt', 'Authors - gpt', 'Authors: gpt,', 'Authors: Sol',
+    'Authors : GPT and Claude\nReview', ' Authors: gpt\nReview', 'Authors：gpt', 'Authors: gpt and Claude',
     '- Authors: gpt', '**Authors:** gpt', 'Review (Authors: gpt)',
+    'Authors: gpt\nCheck\nAuthors: other-family', 'Authors: gpt\nCheck\r\nAuthors:',
+    'Authors: gpt\nCheck\nAuthors:\nclaude', 'Authors: gpt\nCheck\nAuthors:\n- claude',
+    'Authors: gpt\nCheck\nAuthors:\n1. claude', 'Authors: gpt\nCheck\nAuthors:\n1. Jane\n2) **claude**',
+    'Authors: gpt\n- claude\nInspect', 'Authors: gpt\n\n`claude`\nInspect', 'Authors: gpt\nclaude',
+    'Authors: gpt\n- Inspect the diff\n- `claude`',
     '_Authors_: gpt', 'Intro\nAuthors: __gpt__', 'Intro\n`Authors: gpt`', 'Authors: gpt\n`Authors: claude`',
     'Authors: gpt,GPT', 'Authors: gpt,claude,gemini', 'Intro\nAuthors: gpt', 'Authors: gpt\nAuthors: claude']) {
     assert.equal((await route([{ ...gpt, task: marker }])).block, true, marker);
@@ -159,10 +195,63 @@ test('independent reviews exclude declared authors, including fixes and mixed ba
   assert.equal((await route([gpt], '`Authors: gpt`')).block, true);
   assert.equal((await route([{ agent: 'reviewer', steps: [gpt.task] }])).block, true);
   assert.equal((await route([{ agent: 'decision-check', task: '[design-risk] Choose\nAuthors: gpt' }])).block, true);
-  const metadata = 'Review\nAuthor: Claude Shannon\n authors = ["Jane"]\nauthors:\n  - name: Jane';
+  const metadata = 'Review\nAuthor: Claude Shannon\nAuthor:\n  Claude Shannon\n> **Authors:**\n> `claude`\n authors = ["Jane"]\nauthors:\n  - name: Jane';
   const ordinary = { agent: 'reviewer', task: metadata };
-  assert.equal((await route([ordinary], metadata)).input.tasks[0].model, neon);
-  assert.equal((await route([{ ...gpt, task: `${gpt.task}\n${metadata}` }], metadata, noNeon)).input.tasks[0].model, opus);
+  assert.equal((await route([ordinary], metadata)).input.tasks[0].model, helium);
+  for (const body of [
+    'Compare the settings for openai-codex/gpt-6.3-astra and Claude.',
+    '- Compare the settings for openai-codex/gpt-6.3-astra and Claude.',
+    '- Read the diff\n- Check fallback for gpt, claude and gemini.',
+  ]) {
+    const prose = { ...gpt, task: `Authors: gpt\n${body}` };
+    assert.equal((await route([prose], metadata, noHelium)).input.tasks[0].model, opus);
+  }
+  assert.equal((await route([{ ...gpt, task: `${gpt.task}\n${metadata}` }], metadata, noHelium)).input.tasks[0].model, opus);
+});
+
+test('review failures are atomic, numbered, actionable and do not leak lookup exceptions', async () => {
+  const { pinReviews } = await import('../omp/extensions/review-routing.ts');
+  const policy = config;
+  const item = { agent: 'reviewer-claude', task: 'Authors: gpt\nReview' };
+  const batch = { tasks: [{ agent: 'scout', task: 'Check' }, item] };
+  const blocked = async (patch, available, cause) => {
+    const result = await pinReviews(batch, { ...policy, ...patch }, available);
+    assert.equal(result.block, true);
+    assert.equal(result.input, undefined);
+    assert.match(result.reason, /Item 2: batch rejected; no tasks dispatched/);
+    assert.match(result.reason, cause);
+    assert.doesNotMatch(result.reason, /private payload/);
+  };
+  let calls = 0;
+  const unexpected = async () => { calls++; return true; };
+  await blocked({ modelRoles: {} }, unexpected, /modelRoles\.review_claude.*config\.yml/);
+  await blocked({ disabledProviders: ['anthropic', 'antigravity-acp-provider'] }, unexpected, /disabledProviders/);
+  await blocked({ disabledProviders: [' antigravity-acp-provider '] }, unexpected, /disabledProviders/);
+  assert.equal(calls, 0);
+  await blocked({}, async () => { calls++; throw new Error('private payload'); }, /lookup failed/);
+  await blocked({}, async () => { calls++; return 'unknown'; }, /unknown/);
+  assert.equal(calls, 2, 'unknown and exceptional status must not try another provider');
+  for (const [state, cause] of [['depleted', /depleted/], ['reserve', /reserve/], ['missing', /not registered/], [false, /unavailable/]]) {
+    await blocked({}, async () => state, cause);
+  }
+});
+
+test('a batch shares candidate health only after pin and author filtering and never across calls', async () => {
+  const { pinReviews } = await import('../omp/extensions/review-routing.ts');
+  const helium = 'antigravity-acp-provider/gemini-helium:xhigh';
+  const opus = 'anthropic/claude-opus-5-5:high';
+  const policy = { modelRoles: { review_claude: `${opus}, ${helium}` } };
+  const mixed = { agent: 'reviewer-claude', task: 'Authors: gpt,claude\nReview' };
+  const pin = { ...mixed, task: 'Authors: gpt\nReview', model: helium };
+  const calls = [];
+  const route = healthy => pinReviews({ tasks: [mixed, pin] }, policy, async model => {
+    calls.push(model);
+    return healthy;
+  });
+  assert.deepEqual((await route(true)).input.tasks, [{ ...mixed, model: helium }, pin]);
+  assert.deepEqual(calls, [helium]);
+  assert.equal((await route(false)).block, true);
+  assert.deepEqual(calls, [helium, helium]);
 });
 
 test('native reviews pin the first eligible role candidate and enforce tool restrictions', async () => {
@@ -170,14 +259,14 @@ test('native reviews pin the first eligible role candidate and enforce tool rest
   const policy = config;
   const astra = 'openai-codex/gpt-6.3-astra:high';
   const opus = 'anthropic/claude-opus-5-5:high';
-  const neon = 'antigravity-acp-provider/gemini-4-neon:high';
+  const helium = 'antigravity-acp-provider/gemini-helium:xhigh';
   const scout = { agent: 'scout', task: 'Locate tests' };
   const items = { context: 'Review', tasks: [{ agent: 'reviewer' }, scout, { agent: 'reviewer-claude' }] };
-  const eligible = async model => policy.task.perCallModel === 'on' && policy.task.perCallModelAllow.includes(model.replace(LEVEL, ""));
+  const eligible = async model => policy.task.perCallModel === 'on' && policy.task.perCallModelAllow.includes(model.replace(LEVEL, ''));
   const first = await pinReviews(items, policy, eligible);
-  assert.deepEqual(first.input.tasks, [{ agent: 'reviewer', model: neon }, scout, { agent: 'reviewer-claude', model: neon }]);
+  assert.deepEqual(first.input.tasks, [{ agent: 'reviewer', model: helium }, scout, { agent: 'reviewer-claude', model: helium }]);
   assert.equal((await pinReviews({ agent: 'plan-review' }, policy, eligible)).block, true);
-  for (const model of [opus, astra, neon]) {
+  for (const model of [opus, astra, helium]) {
     const item = { agent: 'plan-review', model };
     assert.deepEqual((await pinReviews(item, policy, eligible)).input, item);
     assert.equal((await pinReviews(item, policy, async m => m !== model)).block, true);
@@ -196,24 +285,55 @@ test('native reviews pin the first eligible role candidate and enforce tool rest
     assert.equal(hooks.before_subagent_spawn({ agent: 'scout', patterns: [] }, ctx).block, true);
     assert.equal((await pinReviews({ agent, tools: ['extra'] }, policy, eligible)).block, true);
     assert.equal((await pinReviews({ tools: ['extra'], tasks: [{ agent }] }, policy, eligible)).block, true);
-    const fallback = await pinReviews({ agent }, policy, async model => model !== neon && eligible(model));
+    const fallback = await pinReviews({ agent }, policy, async model => model !== helium && eligible(model));
     assert.deepEqual(fallback.input, { agent, model: primary });
     assert.deepEqual((await pinReviews({ agent, model: primary }, policy, eligible)).input, { agent, model: primary });
     assert.equal((await pinReviews({ agent }, policy, async model => model === writer)).block, true);
     assert.equal((await pinReviews({ agent, model: writer }, policy, eligible)).block, true);
     // A review of Gemini's work explicitly pinned to the primary cannot fall back to Gemini.
-    assert.equal((await pinReviews({ agent, model: primary }, policy, async model => model === neon)).block, true);
+    assert.equal((await pinReviews({ agent, model: primary }, policy, async model => model === helium)).block, true);
     const task = { agent, invocationKind: 'task', parentToolCallId: 'call' };
     assert.equal(guard({ ...task, patterns: [writer] }).block, true);
-    assert.equal(guard({ ...task, patterns: [primary, neon] }).block, true);
+    assert.equal(guard({ ...task, patterns: [primary, helium] }).block, true);
     assert.equal(guard({ ...task, modelRole: 'slow', patterns: [primary] }).block, true);
-    assert.equal(guard({ ...task, patterns: [neon] }), undefined);
+    assert.equal(guard({ ...task, patterns: [helium] }), undefined);
     assert.equal(guard({ ...task, patterns: [primary] }), undefined);
     // A local override can produce the same exact selector without disabling fallback.
     assert.equal(guard({ agent, invocationKind: 'eval', patterns: [primary] }).block, true);
     assert.equal(guard({ agent, invocationKind: 'task', patterns: [primary] }).block, true);
   }
   assert.equal(guard({ agent: 'scout', patterns: [astra, opus] }), undefined);
+});
+
+test('Carbon requires a single decision trigger and cannot substitute for a review or worker', async () => {
+  const { pinReviews, default: register } = await import('../omp/extensions/review-routing.ts');
+  const policy = config;
+  const carbon = 'antigravity-acp-provider/gemini-4-carbon:high';
+  const available = async model => policy.task.perCallModelAllow.includes(model.replace(LEVEL, ''));
+  const decision = { agent: 'decision-check', task: '[design-risk] Which schema violates the contract?' };
+  assert.deepEqual((await pinReviews({ ...decision, steps: [] }, policy, available)).input, { ...decision, model: carbon });
+  for (const trigger of ['design-risk', 'two-failed-fixes', 'conflicting-diagnoses']) {
+    const item = { ...decision, task: `[${trigger}] Is there a counterexample?` };
+    assert.deepEqual((await pinReviews(item, policy, available)).input, { ...item, model: carbon });
+  }
+  for (const item of [
+    { ...decision, task: 'A three-hour build' }, { ...decision, task: '[design-risk]' },
+    { ...decision, tools: ['extra'] }, { ...decision, steps: ['more'] },
+    { ...decision, model: 'antigravity-acp-provider/gemini-4-neon:high' },
+    { tasks: [decision, decision] }, { tasks: [{ agent: 'scout' }, decision] },
+    { agent: 'plan-review', model: carbon }, { agent: 'reviewer-claude', model: carbon },
+  ]) assert.equal((await pinReviews(item, policy, available)).block, true);
+  assert.equal((await pinReviews(decision, policy, async m => m !== carbon)).block, true);
+  const hooks = {};
+  register({ on(name, handler) { hooks[name] = handler; } });
+  assert.equal(hooks.before_subagent_spawn({ agent: 'task', patterns: [carbon] }, { agent: { kind: 'main' } }).block, true);
+  for (const name of ['decision-check', 'plan-review']) {
+    const ctx = { agent: { name, kind: 'sub' } };
+    for (const toolName of ['edit', 'task', 'write', 'bash', 'eval', 'mcp__later', 'yield']) {
+      assert.equal((await hooks.tool_call({ toolName }, ctx)).block, true);
+    }
+    assert.equal(await hooks.tool_call({ toolName: 'read' }, ctx), undefined);
+  }
 });
 
 test('a Carbon dispatch spends one attempt across native and Paseo routes, compaction and reload', async () => {
@@ -230,7 +350,7 @@ test('a Carbon dispatch spends one attempt across native and Paseo routes, compa
     agent: { kind: 'main' },
     sessionManager: { getLeafEntry: () => entries.at(-1), getEntry: id => entries[id] },
     models: { list: () => [{ provider: 'antigravity-acp-provider', id: 'gemini-4-carbon' }] },
-    modelRegistry: { authStorage: { health: { model: async () => ({ state: 'available' }) } } },
+    modelRegistry: { authStorage: { health: { model: async () => ({ state: 'healthy' }) } } },
   };
   const prepare = async toolCallId => {
     const item = { agent: 'decision-check', task: '[two-failed-fixes] Why is the race still possible?' };
@@ -281,4 +401,37 @@ test('a Carbon dispatch spends one attempt across native and Paseo routes, compa
   }
   assert.equal(await hooks.tool_call({ toolName: 'send_agent_prompt', input: { agentId: 'elsewhere' } }, ctx), undefined);
   assert.equal((await hooks.tool_call({ toolName: 'update_agent', input: { agentId: 'other', settings: { model: 'gemini-4-carbon' } } }, ctx)).block, true);
+});
+
+test("the availability lookup finds Helium at xhigh, so an unpinned review starts on it", async () => {
+  const { default: register } = await import("../omp/extensions/review-routing.ts");
+  const hooks = {};
+  register({ on(name, handler) { hooks[name] = handler; } });
+  const asked = [];
+  const ctx = {
+    agent: { kind: "main" },
+    models: { list: () => [{ provider: "antigravity-acp-provider", id: "gemini-helium", baseUrl: "" }] },
+    modelRegistry: { authStorage: { health: { model: async (provider, { modelId }) => (asked.push(modelId), { state: "healthy" }) } } },
+  };
+  const item = { agent: "reviewer", task: "Authors: claude\nReview the patch" };
+  const result = await hooks.tool_call({ toolName: "task", toolCallId: "call", input: item }, ctx);
+  expect(result.input).toEqual({ ...item, model: "antigravity-acp-provider/gemini-helium:xhigh" });
+  expect(asked).toEqual(["gemini-helium"]);
+});
+
+test("the adapter pin, the supported range and the shipped patch name one ACP version and two files", async () => {
+  const supported = (await Bun.file(join(repo, "package.json")).json()).harness.supported["omp-antigravity-acp-provider"];
+  const plugins = await Bun.file(join(repo, "omp/plugins/package.json")).json();
+  const version = plugins.dependencies["omp-antigravity-acp-provider"];
+  expect([supported.min, supported.max]).toEqual([version, version]);
+  const ref = plugins.patchedDependencies[`omp-antigravity-acp-provider@${version}`];
+  const patch = await Bun.file(join(repo, "omp/plugins", ref)).text();
+  expect([...patch.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)].map(([, a, b]) => a === b && a)).toEqual([
+    "extension/runtime.mjs", "extension/runtime/models.ts",
+  ]);
+  expect(patch).toContain('+\t"gemini-helium": { contextWindow: 512_000, maxTokens: 65_536 },');
+  expect(await Bun.file(join(repo, "omp/paseo-review.mjs")).text()).toContain(`omp-antigravity-acp-provider@${version}`);
+  // This repository's own dev install applies the same patch; the launcher must accept that tree.
+  const { adapterDigest, adapterPin } = await import("../omp/paseo-review.mjs");
+  expect(adapterDigest(join(repo, "node_modules/omp-antigravity-acp-provider/extension"))).toBe(adapterPin);
 });

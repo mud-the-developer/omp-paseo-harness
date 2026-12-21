@@ -1,6 +1,6 @@
 ---
 name: plan-review
-description: "Read-only plan check: pin Opus for GPT/Gemini, Neon for Claude."
+description: "Read-only plan check: pin Opus for GPT/Gemini, Helium for Claude."
 tools: read, grep, glob
 model: "anthropic/claude-opus-5-5:high"
 ---

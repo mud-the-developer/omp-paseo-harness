@@ -8,8 +8,8 @@ modelRoles:
   plan: "@default"
   task: "openai-codex/gpt-6.3-astra:medium, anthropic/claude-opus-5-5:medium, antigravity-acp-provider/gemini-4-neon:medium"
   smol: "openai-codex/gpt-6.3-astra:low, anthropic/claude-haiku-5-5:low, antigravity-acp-provider/gemini-4-hydrogen:low"
-  review: "antigravity-acp-provider/gemini-4-neon:high, openai-codex/gpt-6.3-astra:high"
-  review_claude: "antigravity-acp-provider/gemini-4-neon:high, anthropic/claude-opus-5-5:high"
+  review: "antigravity-acp-provider/gemini-helium:xhigh, openai-codex/gpt-6.3-astra:high"
+  review_claude: "antigravity-acp-provider/gemini-helium:xhigh, anthropic/claude-opus-5-5:high"
   prewalk: "openai-codex/gpt-6.3-astra:high, anthropic/claude-sonnet-5-5:high"
   commit: "@smol"
   judge: anthropic/claude-haiku-5-5
@@ -79,6 +79,7 @@ task:
     - openai-codex/gpt-6.3-astra
     - anthropic/claude-opus-5-5
     - antigravity-acp-provider/gemini-4-neon
+    - antigravity-acp-provider/gemini-helium
     - antigravity-acp-provider/gemini-4-carbon
   agentModelOverrides:
     scout: "@smol"

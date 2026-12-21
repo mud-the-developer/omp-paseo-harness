@@ -3,9 +3,9 @@
 [![test](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml/badge.svg)](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Claude Opus 5.5 leads, GPT-6.3 Astra builds, and Gemini 4 Neon gets the first independent review.** You can start on another model or turn off Codex without editing two sets of configuration files.
+**Claude Opus 5.5 leads, GPT-6.3 Astra builds, and Gemini Helium gets the first independent review.** You can start on another model, turn off Codex or leave Gemini out without editing two sets of configuration files.
 
-This is a portable setup for [Oh My Pi (OMP)](https://omp.sh) and [Paseo](https://github.com/getpaseo/paseo). It installs routing rules and an optional Paseo configuration, not models, logins or workstation-specific runtime patches.
+This is a portable setup for [Oh My Pi (OMP)](https://omp.sh) and [Paseo](https://github.com/getpaseo/paseo). It installs routing rules and an optional Paseo configuration, not models or logins. The only runtime patch it ships is the optional model-limit patch for the Gemini adapter.
 
 [한국어](README.ko.md)
 
@@ -15,8 +15,8 @@ This is a portable setup for [Oh My Pi (OMP)](https://omp.sh) and [Paseo](https:
 | Hard reasoning | `slow` | — | Astra xhigh |
 | Implementation | `task` | `build` | Astra medium |
 | Short lookups | `smol` | `quick` | Astra low |
-| Plan check | `plan-review` agent | `plan-review` or `review` | Opus for GPT/Gemini plans, Neon for Claude |
-| Independent diff review | `reviewer` or `reviewer-claude` | `review` | Neon for GPT/Claude authors; use a non-Gemini pin for Gemini |
+| Plan check | `plan-review` agent | `plan-review` or `review` | Opus for GPT/Gemini plans, Helium xhigh for Claude |
+| Independent diff review | `reviewer` or `reviewer-claude` | `review` | Helium xhigh for GPT/Claude authors; use a non-Gemini pin for Gemini |
 | Optional decision check | `decision-check` agent | `second-opinion` | Carbon high, once for a qualifying decision |
 
 Automatic delegation stays in OMP. The lead starts a Paseo agent only on request. The [workbench skill](omp/skills/omp-paseo-workbench/SKILL.md) chooses reviewers by **who wrote the change**, not who led the task.
@@ -31,14 +31,40 @@ Automatic delegation stays in OMP. The lead starts a Paseo agent only on request
 | Model harness | An OMP extension appends a short rule set to the system prompt, chosen by model family. | [`omp/model-harness.json`](omp/model-harness.json) |
 | Instructions | The approval boundary, a short block that defaults to native delegation, and a skill for staged work, review and requested Paseo agents. | [`omp/instructions/`](omp/instructions/), [`omp/skills/`](omp/skills/) |
 | Paseo profiles | Six profiles split between ordinary OMP, coordination and read-only review. | [`paseo/config.json`](paseo/config.json) |
-| Usage plugin | Shows each Codex login and the Antigravity quota in Paseo's usage list. | [`paseo/plugins/omp-usage/`](paseo/plugins/omp-usage/) |
+| Gemini route | Helium reviews, Neon and Hydrogen fallbacks, the adapter settings, and a patch that gives the adapter's Gemini models their 512K context. | [Gemini route](docs/gemini-acp.md) |
+
+The optional usage plugin, which shows each Codex login and the Antigravity quota in Paseo's usage list, now lives in its own repository: [paseo-omp-usage](https://github.com/mud-the-developer/paseo-omp-usage).
+
+## Features
+
+Every feature can be left out. The installer refuses a selection that leaves out a feature another one needs, and remembers the selection for later runs.
+
+| Feature | Needs | What changes once it is installed |
+| --- | --- | --- |
+| `roles` | — | OMP's roles, fallback chains and per-call model list follow [`omp/config.yml`](omp/config.yml); Opus 5.5 medium becomes the default and the Advisor is off. |
+| `review` | `roles` | Native reviews pin one eligible model by author family; four read-only reviewer agents, the review overlay and the Paseo review launcher are installed. |
+| `harness-rules` | — | Each model family gets a short rule block in its system prompt. |
+| `gemini` | `roles` | Reviews go to Helium xhigh first, Neon and Hydrogen join the chains, Carbon becomes the decision check. The adapter is registered with the harness patch in `~/.omp/plugins/package.json`; you run `bun install` with OMP closed. Without it, nothing routes to Gemini and `~/.omp/plugins` is not touched. |
+| `workbench` | `review` | The `omp-paseo-workbench` skill for staged work, reviews and Paseo agents. |
+| `instructions` | `workbench` | The approval and delegation block in `~/.omp/agent/AGENTS.md`. |
+| `paseo-profiles` | `roles`, `review`, `harness-rules` | Paseo's `omp`, `omp-lead` and `omp-review` providers, six profiles (four without Gemini) and both model menus. |
+| `paseo-skills` | — | Paseo's skill selection is set to four Paseo skills. |
+| `ai-memory-off` | — | A registered ai-memory MCP server is switched off. |
+| `extended-context` | — | `extendedContext: true`, which can cost more on per-token plans. |
+
+```sh
+bun scripts/install.mjs --without gemini                          # everything except the Gemini route
+bun scripts/install.mjs --features roles,review,harness-rules     # routing, reviews and model rules only
+bun scripts/install.mjs --without paseo-skills,ai-memory-off --apply
+```
 
 ## What changes once it is installed
 
 Read this before `--apply`. The install changes how your agents behave, not only which files exist.
 
 - **Opus 5.5 medium becomes the default.** An explicit model choice still wins. The installer does not check your logins.
-- **The automatic Advisor is off.** Carbon is not a substitute for review or for spent quota. It shares Gemini capacity with Neon.
+- **The automatic Advisor is off.** Carbon is not a substitute for review or for spent quota. It shares Gemini capacity with Helium and Neon.
+- **Reviews run on Gemini Helium at xhigh.** Google recommends Helium as an executor and Neon or Carbon for review; the harness uses Helium xhigh because it spends less of the Antigravity quota than Neon high. To review on Neon instead, change `review` and `review_claude` in `omp/config.yml` and the Paseo check in the installer together. Without the `gemini` feature, Claude-authored diffs go to Astra and GPT-authored diffs to Opus.
 - **Your agents get an approval policy.** The instruction block lets an agent go ahead with commits, local installs and config edits that the request covers, and delegate without asking. It requires your approval for destructive actions, for exposing, copying or committing credentials, for API or compute charges outside a subscription, and for publishing outside the machine such as a push or a deploy. Read [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md), and edit it first if your own rules differ.
 - **Staged work gets two independent checks:** a plan review before editing and a final diff review. This applies to open design, multiple subsystems or material risk. Only the narrow mirroring exception in the skill can waive the plan check. For other work, the lead verifies directly and reviews only on request.
 - **Paseo's skill selection is set to four skills.** The installer sets `agents.skills.selection` to `paseo`, `paseo-advisor`, `paseo-committee` and `paseo-handoff`, replacing a selection you already have; delete the `skills` key from `paseo/config.json` first to keep yours. This records the choice and copies no skill: you install them from the **Paseo skills** entry in the Paseo app's settings. A skill you deselect is removed only after you confirm it there, while the daemon keeps the files inside the skills it manages the same as the version it ships (*from source*). The `omp-paseo-workbench` skill installed here says how they combine with the delegation rule. See [Paseo's own skills](docs/paseo.md#paseos-own-skills).
@@ -48,9 +74,9 @@ Read this before `--apply`. The install changes how your agents behave, not only
 
 ## Install
 
-Target: Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.4.8, and optionally Paseo 0.20.1. Set up the subscriptions you use in OMP. For Neon or Carbon, see the [optional Gemini adapter](docs/gemini-acp.md). The review launcher uses the installing Bun executable and requires `omp` on the daemon's `PATH`.
+Target: Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.6, and optionally Paseo 0.22.1 and `omp-antigravity-acp-provider` 0.4.4. The supported range is in [`package.json`](package.json) under `harness.supported`: the installer reports a version outside it before writing anything, and `--apply` refuses while OMP or an installed Paseo is outside it. Set up the subscriptions you use in OMP. For Helium, Neon or Carbon, see the [optional Gemini adapter](docs/gemini-acp.md). The review launcher uses the installing Bun executable and requires `omp` on the daemon's `PATH`.
 
-**Check Astra availability after signing in.** OMP 19.4.8's bundled catalog does not include `openai-codex/gpt-6.3-astra`. Run `omp models refresh`, then `omp models find gpt-6.3-astra`. If the Codex model is still missing, add `--gpt off` to the preview and apply commands below. Without a Claude login, OMP may select another available model instead of Opus.
+**Check Astra availability after signing in.** Run `omp models refresh`, then `omp models find gpt-6.3-astra`. If the Codex model is missing, add `--gpt off` to the preview and apply commands below. Without a Claude login, OMP may select another available model instead of Opus.
 
 ```sh
 git clone https://github.com/mud-the-developer/omp-paseo-harness
@@ -61,14 +87,32 @@ bun scripts/install.mjs --apply    # write, after backing up what was there
 bun scripts/install.mjs --audit    # check managed values without writing
 ```
 
-Then restart OMP. OMP rewrites `config.yml` itself when you change a setting and the installer does not take OMP's lock, so do not run `--apply` while a session is in `/model` or `/login`. For Paseo:
+With the `gemini` feature, close OMP and install the patched adapter the installer registered:
+
+```sh
+bun install --cwd "$HOME/.omp/plugins" --ignore-scripts --omit=peer
+```
+
+Then restart OMP. OMP rewrites `config.yml` itself when you change a setting and the installer does not take OMP's lock, so do not run `--apply` while a session is in `/model` or `/login`. For Paseo, reload, then audit again; the audit asks the running daemon whether `omp`, `omp-lead` and `omp-review` are available:
 
 ```sh
 paseo reload
-paseo plugin install "$PWD/paseo/plugins/omp-usage"  # optional
+bun scripts/install.mjs --audit
+paseo plugin install https://github.com/mud-the-developer/paseo-omp-usage.git --ref b23bdb07071dcee78abc32961ee1bc11d4419e96  # optional
 ```
 
-Use `--home <dir>` for a dry run in another home. `--only omp` leaves Paseo alone. `--only paseo` requires the current OMP policy and guards; install both parts first. Paseo loads the optional usage plugin from this checkout, without a sandbox. Review its code and keep the checkout in place.
+Use `--home <dir>` for a dry run in another home. `--only omp` leaves Paseo alone. `--only paseo` requires the current OMP policy and guards; install both parts first. Paseo runs a plugin without a sandbox; review its code before you install it.
+
+### Updating
+
+1. `git pull --ff-only`.
+2. If you installed the usage plugin from this checkout's former `paseo/plugins/omp-usage` folder, which is gone, replace it first: `paseo plugin remove omp-usage`, then the install command above.
+3. `bun scripts/install.mjs`: check the version warnings and bring OMP, Paseo and the adapter to the supported versions, then read the plan. The selection of the last `--apply` is reused. An install from before feature selection gets every feature, including the Gemini route: add `--without gemini` if you do not use it.
+4. `bun scripts/install.mjs --apply`, then, if the plan changed `~/.omp/plugins`, the `bun install` command above with OMP closed.
+5. Restart OMP and run `paseo reload`.
+6. `bun scripts/install.mjs --audit`.
+
+An update keeps keys the harness does not manage, your own profiles, disabled providers and tools, and text outside the marked block. It retires the exact values and profiles earlier versions installed and no longer ship. Leaving the Gemini route out removes the shipped `review` and `second-opinion` profiles; leaving any other feature out later does not delete what it installed before.
 
 ### What the installer changes
 
@@ -76,14 +120,17 @@ Use `--home <dir>` for a dry run in another home. `--only omp` leaves Paseo alon
 | --- | --- |
 | `~/.omp/agent/config.yml` | Managed keys win. Unlisted keys survive; lists are replaced. A rewrite loses comments. The Codex switch preserves other disabled providers. |
 | `~/.omp/agent/mcp.json` | Only an existing `ai-memory` entry under `mcpServers` gets `enabled: false`, and every other key is carried over. Without the file or the entry, or when the entry is already off, nothing is written. |
-| `~/.omp/agent/extensions/`, `agents/`, `review.yml`, `paseo-review.mjs` | Replace only the shipped extensions, four reviewer definitions, overlay and launcher. Merge `nativeTools: disabled` into `antigravity-acp-provider/config.json`. |
+| `~/.omp/agent/extensions/`, `agents/`, `review.yml`, `paseo-review.mjs` | Replace only the shipped extensions, four reviewer definitions, overlay and launcher. |
+| `~/.omp/agent/antigravity-acp-provider/config.json` | `gemini` only: merge `runtimeSource: cli`, `permissions: follow` and `nativeTools: disabled`; other keys stay. |
+| `~/.omp/plugins/package.json`, `~/.omp/plugins/patches/` | `gemini` only: copy the patch, then add the `omp-antigravity-acp-provider` 0.4.4 dependency and its `patchedDependencies` entry. Every other key and dependency stays. A different patch registered for the adapter is refused. The installer never runs `bun install`. |
+| `~/.omp/agent/omp-paseo-harness.json` | The selected features, reused by later runs. |
 | `~/.agents/model-harness.json`, `~/.agents/skills/omp-paseo-workbench/` | Replaced. |
 | `~/.omp/agent/AGENTS.md` | A block between `<!-- BEGIN omp-paseo-harness -->` and `<!-- END … -->` is added, or replaced on a later run. Every byte outside the block is kept. The two marker lines are reserved: a file that mentions a marker anywhere else is refused. |
 | `~/.paseo/config.json` | Skip a missing file. Resolve profiles and menus from OMP, merge by `id` and clear other defaults. A managed entry replaces that whole entry; duplicates collapse. Merge existing tool restrictions. |
 
 Upgrading retires the exact old writable `routine-review` profile, reviewer override, former default menu entry and obsolete 6.2 settings. Custom variants survive. The installer also removes its marked block from `~/.omp/agent/APPEND_SYSTEM.md` and deletes that file only if nothing remains.
 
-Files that existed are copied to `~/.omp/config-backups/omp-paseo-harness-<time>/` first. The installer does not install OMP, Paseo or any plugin, and does not log in anywhere. It reads and rewrites `~/.paseo/config.json`, which holds the daemon's password hash: the value is carried over, and the file and its backup keep the file's permission bits. `~/.omp/agent/mcp.json`, which can hold tokens for other servers, is read and, when the ai-memory entry changes, rewritten the same way. It reads no other credential store. The installer stops before writing if a target is a symbolic link, has a second hard link or is not valid UTF-8, or if the skill folder it installs or its `references` folder is a symbolic link or not a folder; for `mcp.json` those checks apply only when the entry has to change. There is no uninstall: restore the backup for the files that existed, and delete the files the installer created.
+Files that existed are copied to `~/.omp/config-backups/omp-paseo-harness-<time>/` first, next to a `manifest.json` that lists every planned change and how to undo it. A target that its group or others can write is flagged in the plan. The installer does not install OMP, Paseo or any plugin, and does not log in anywhere. It reads and rewrites `~/.paseo/config.json`, which holds the daemon's password hash: the value is carried over, and the file and its backup keep the file's permission bits. `~/.omp/agent/mcp.json`, which can hold tokens for other servers, is read and, when the ai-memory entry changes, rewritten the same way. It reads no other credential store. The installer stops before writing if a target is a symbolic link, has a second hard link or is not valid UTF-8, or if the skill folder it installs or its `references` folder is a symbolic link or not a folder; for `mcp.json` those checks apply only when the entry has to change. There is no uninstall: restore the backup for the files that existed, and delete the files the installer created.
 
 ## Switching subscriptions
 
@@ -95,7 +142,7 @@ bun scripts/install.mjs --gpt on --apply    # restore them when subscribed again
 
 With Codex off, Opus takes implementation and Haiku takes quick work. Both menus and the role lists change together. Later installs remember the choice. Neither switch touches account credentials. Do not combine `--gpt` with `--only`. Restart OMP and reload Paseo after applying.
 
-Without Gemini, choose an independent native reviewer. An explicit Neon or Carbon review cannot silently run on another model. See [other subscription combinations](docs/routing.md#adapting-to-your-subscriptions).
+Without Gemini, install with `--without gemini`: reviews of Claude work go to Astra and of GPT work to Opus, and the Paseo `review` and `second-opinion` profiles are left out. An explicit Helium, Neon or Carbon review cannot silently run on another model. See [other subscription combinations](docs/routing.md#adapting-to-your-subscriptions).
 
 ## The rules each model gets
 
@@ -116,6 +163,8 @@ The following observations are **historical**, not a claim about the current rou
 
 Rechecked with OMP 19.4.3 and Paseo 0.19.1: the installer was applied to a scratch home, a 0.19.1 daemon started on the result found the `omp` provider available and listed Fable 5.2 with `medium` as its default thinking level, and the usage plugin loaded in that daemon. The community plugin and Gemini rechecks are in [docs/paseo.md](docs/paseo.md#community-plugins-next-to-this-setup) and [docs/gemini-acp.md](docs/gemini-acp.md).
 
+Checked for this version with OMP 19.8.6, Paseo 0.22.1 and Bun 1.4.4 in scratch homes, without logins: every feature alone with the features it needs, the full set and `--without gemini` applied and audited clean, the Gemini route after `bun install`; an install by the previous published version was updated and audited, keeping a local key. `bun install` of the registered adapter produced a tree whose digest equals the launcher's pin, with Helium's 512,000-token limit, and the launcher accepted a Helium xhigh review there and refused the unpatched 0.4.4. Not run for this version: a Paseo daemon on the result, so the provider check, and a live Helium reply.
+
 Not checked:
 
 - The effect of most harness rules. A [small comparison](docs/model-harness.md#why-these-rules) tested only Astra's instruction to announce a change of method or scope. Automated tests check which block is injected.
@@ -132,6 +181,6 @@ Model names change. Keep the [roles](omp/config.yml), [menus and pins](paseo/con
 
 ## Credits and license
 
-MIT, see [LICENSE](LICENSE). The two icons in [`paseo/plugins/omp-usage/icons/`](paseo/plugins/omp-usage/icons/) are copied from Paseo 0.18.2, which is Apache-2.0; its license is [next to them](paseo/plugins/omp-usage/icons/LICENSE.paseo.txt). The glyphs are OpenAI and Google marks, used here only to label the usage rows.
+MIT, see [LICENSE](LICENSE). The [ACP patch](omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch) changes two files of [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider), which is MIT; its license is in [`third-party/`](third-party/LICENSE.antigravity-acp-provider.txt).
 
 This repository is not affiliated with OMP, Paseo, Anthropic, OpenAI or Google.

@@ -2,7 +2,7 @@
 
 Only on request. Read the `paseo` skill. Use `list_profiles` and each profile's `notes`; an eligible user pick wins. Pass `provider/model` and its thinking option, and a mode only if named. Unattended agents cannot answer permission prompts. Start with `WORKBENCH_WORKER` and the brief, except handoffs. If ordinary OMP lacks host tools, use the documented CLI only for supported operations. For completion notifications or Carbon use a lead with agent-scoped tools; report unavailable rather than inventing a callback or bypassing a gate.
 
-Use `plan` to coordinate, `build` to implement, `quick` for small tasks. For reviews: `plan-review` (Opus) for GPT/Gemini plans, `review` (Neon) for Claude plans or GPT/Claude diffs, including requested quick checks. Preserve mandatory stages. For Gemini diffs use a pinned native non-Gemini reviewer. Apply the mixed-author rule. `second-opinion` (Carbon) requires an explicit request and the [single-attempt rule](decision.md).
+Use `plan` to coordinate, `build` to implement, `quick` for small tasks. For reviews: `plan-review` (Opus) for GPT/Gemini plans, `review` (Helium) for Claude plans or GPT/Claude diffs, including requested quick checks. Preserve mandatory stages. For Gemini diffs use a pinned native non-Gemini reviewer. Apply the mixed-author rule. `second-opinion` (Carbon) requires an explicit request and the [single-attempt rule](decision.md).
 
 These three review and advice profiles can only read and search. Give the checkout, patch and new files. Use `read` with `git://diff` there or `pr://<N>/diff`. No shell or edits.
 

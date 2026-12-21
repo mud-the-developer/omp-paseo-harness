@@ -1,14 +1,17 @@
 import { afterAll, expect, test } from "bun:test";
-import { chmod, link, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, cp, link, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { merge, withBlock } from "../scripts/install.mjs";
+import { FEATURES, merge, resolveFeatures, versionStatus, withBlock } from "../scripts/install.mjs";
 import { reviewArgs } from "../omp/paseo-review.mjs";
 
 const repo = resolve(import.meta.dir, "..");
 const BEGIN = "<!-- BEGIN omp-paseo-harness -->";
 const END = "<!-- END omp-paseo-harness -->";
 const APPEND_SYSTEM = ".omp/agent/APPEND_SYSTEM.md";
+const STATE = ".omp/agent/omp-paseo-harness.json";
+const PLUGINS = ".omp/plugins/package.json";
+const ADAPTER = ".omp/plugins/node_modules/omp-antigravity-acp-provider";
 const oldAppendBlock = `${BEGIN}\nFormer managed instructions.\n${END}\n`;
 
 const homes = [];
@@ -19,10 +22,29 @@ async function newHome() {
 }
 afterAll(() => Promise.all(homes.map(home => rm(home, { recursive: true, force: true }))));
 
+// The installer asks `omp` and `paseo` for their versions and the Paseo daemon for its
+// providers. Stand-ins answer instead, so a test never reaches the real tools or daemon.
+const bin = await newHome();
+const tool = async (name, body) => {
+  await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`);
+  await chmod(join(bin, name), 0o755);
+};
+await tool("omp", 'echo "omp/${FAKE_OMP_VERSION-19.8.6}"');
+await tool("paseo", [
+  'if [ "$1" = --version ]; then echo "${FAKE_PASEO_VERSION-0.22.1}"; exit 0; fi',
+  'if [ "$1 $2" = "provider ls" ] && [ -n "$FAKE_PASEO_PROVIDERS" ]; then echo "$FAKE_PASEO_PROVIDERS"; exit 0; fi',
+  'echo \'{"error":{"code":"DAEMON_NOT_RUNNING"}}\'; exit 1',
+].join("\n"));
+
 async function install(home, ...args) {
+  return installWith({}, home, ...args);
+}
+
+async function installWith(env, home, ...args) {
   const child = Bun.spawn([process.execPath, join(repo, "scripts", "install.mjs"), "--home", home, ...args], {
     stdout: "pipe",
     stderr: "pipe",
+    env: { HOME: process.env.HOME, PATH: bin, ...env },
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
@@ -38,6 +60,19 @@ async function put(home, relative, content, mode) {
   await writeFile(path, typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`);
   if (mode !== undefined) await chmod(path, mode);
   return path;
+}
+
+// What `bun install` leaves behind for the adapter. The pinned, patched one is the real tree that
+// this repository's own `bun install` patched, so the launcher's digest check passes on it.
+async function seedAdapter(home, version = "0.4.4", patched = true) {
+  if (version === "0.4.4" && patched) {
+    await mkdir(join(home, ADAPTER, ".."), { recursive: true });
+    await cp(join(repo, "node_modules/omp-antigravity-acp-provider"), join(home, ADAPTER), { recursive: true, dereference: true });
+    return;
+  }
+  await put(home, `${ADAPTER}/package.json`, { name: "omp-antigravity-acp-provider", version });
+  const limits = patched ? `"gemini-helium": { contextWindow: 512_000, maxTokens: 65_536 },` : "";
+  await put(home, `${ADAPTER}/extension/runtime/models.ts`, `export const KNOWN_MODEL_LIMITS = {\n\t${limits}\n};\n`);
 }
 
 const yaml = async path => Bun.YAML.parse(await readFile(path, "utf8"));
@@ -234,7 +269,10 @@ test("an append file without managed markers is left alone", async () => {
   expect(code).toBe(0);
   expect(await readFile(path, "utf8")).toBe(mine);
   expect((await stat(path)).mode & 0o777).toBe(0o640);
-  expect(await readdir(join(home, ".omp"))).toEqual(["agent"]);
+  const backupRoot = join(home, ".omp/config-backups");
+  const [backup] = await readdir(backupRoot);
+  // Nothing existed that was changed, so the backup holds only the recovery manifest.
+  expect(await readdir(join(backupRoot, backup))).toEqual(["manifest.json"]);
 });
 
 test("a linked append file without managed markers does not stop the install", async () => {
@@ -307,8 +345,9 @@ test("the subscription switch updates both surfaces, stays off and never enables
     const byId = Object.fromEntries(paseo.daemon.agentProfiles.map(item => [item.id, item]));
     expect(byId.build.model).toBe(off ? "anthropic/claude-opus-5-5" : "openai-codex/gpt-6.3-astra");
     expect(byId.quick.model).toBe(off ? "anthropic/claude-haiku-5-5" : "openai-codex/gpt-6.3-astra");
-    expect(byId.review.model).toBe("antigravity-acp-provider/gemini-4-neon");
+    expect(byId.review).toMatchObject({ model: "antigravity-acp-provider/gemini-helium", thinkingOptionId: "xhigh" });
     if (off) expect(JSON.stringify([omp.modelRoles, omp.retry, omp.task, omp.compaction, paseo])).not.toContain("openai-codex/");
+    await seedAdapter(home);
     expect((await install(home, "--audit")).code).toBe(0);
     expect((await install(home, "--audit", "--only", "paseo")).code).toBe(0);
   }
@@ -582,4 +621,260 @@ test("an MCP file the switch would not change is left alone, linked or not", asy
   expect(stderr).toContain("symbolic link");
   expect(await json(real)).toEqual({ mcpServers: { "ai-memory": { command: "ai-memory" } } });
   expect(await readdir(join(home, ".omp/agent"))).toEqual(["mcp.json"]);
+});
+
+const closure = feature => [...new Set([feature, ...FEATURES[feature].needs.flatMap(closure)])];
+
+// One observable trace per feature: what it writes, or the managed value it sets.
+const traces = {
+  roles: async home => (await yaml(join(home, ".omp/agent/config.yml")).catch(() => ({}))).modelRoles !== undefined,
+  review: home => Bun.file(join(home, ".omp/agent/extensions/review-routing.ts")).exists(),
+  "harness-rules": home => Bun.file(join(home, ".agents/model-harness.json")).exists(),
+  gemini: home => Bun.file(join(home, PLUGINS)).exists(),
+  workbench: home => Bun.file(join(home, ".agents/skills/omp-paseo-workbench/SKILL.md")).exists(),
+  instructions: home => Bun.file(join(home, ".omp/agent/AGENTS.md")).exists(),
+  "paseo-profiles": async home => (await json(join(home, ".paseo/config.json"))).daemon?.agentProfiles !== undefined,
+  "paseo-skills": async home => (await json(join(home, ".paseo/config.json"))).agents?.skills !== undefined,
+  "ai-memory-off": async home => (await json(join(home, ".omp/agent/mcp.json"))).mcpServers["ai-memory"].enabled === false,
+  "extended-context": async home => (await yaml(join(home, ".omp/agent/config.yml")).catch(() => ({}))).extendedContext === true,
+};
+
+test("each feature installs alone with only the features it needs, and audits clean", async () => {
+  expect(Object.keys(traces).sort()).toEqual(Object.keys(FEATURES).sort());
+  for (const feature of Object.keys(FEATURES)) {
+    const home = await newHome();
+    await put(home, ".paseo/config.json", {});
+    await put(home, ".omp/agent/mcp.json", { mcpServers: { "ai-memory": { command: "ai-memory", enabled: true } } });
+    const selected = closure(feature);
+    const result = await install(home, "--features", selected.join(","), "--apply");
+    expect(result.code, `${feature}: ${result.stderr}`).toBe(0);
+    for (const [other, trace] of Object.entries(traces)) {
+      expect(await trace(home), `${feature} selected, ${other} present`).toBe(selected.includes(other));
+    }
+    if (selected.includes("gemini")) await seedAdapter(home);
+    const audit = await install(home, "--audit");
+    expect(audit.code, `${feature}: ${audit.stderr}`).toBe(0);
+    expect(audit.stdout).toContain(`features=${resolveFeatures(selected).join(",")}`);
+  }
+});
+
+test("a selection that misses a needed feature is refused before anything is written", async () => {
+  for (const args of [["--features", "review"], ["--without", "roles"], ["--features", "paseo-profiles,roles,review"],
+    ["--without", "review,harness-rules,roles,gemini,workbench,instructions,paseo-profiles,paseo-skills,ai-memory-off,extended-context"]]) {
+    const home = await newHome();
+    const { stderr, code } = await install(home, ...args, "--apply");
+    expect(code, args.join(" ")).toBe(1);
+    expect(stderr).toMatch(/needs|at least one/);
+    expect(await readdir(home)).toEqual([]);
+  }
+  expect(() => resolveFeatures(["review"])).toThrow("review needs roles");
+  expect(() => resolveFeatures(["roles", "review", "paseo-profiles"])).toThrow("paseo-profiles needs harness-rules");
+  expect((await install(await newHome(), "--features", "roles,unknown")).stderr).toContain("unknown feature unknown");
+});
+
+test("a remembered selection without Gemini persists, routes nothing to Gemini and leaves the plugins alone", async () => {
+  const home = await newHome();
+  const paseo = await put(home, ".paseo/config.json", {});
+  const first = await install(home, "--without", "gemini", "--apply");
+  expect(first.code, first.stderr).toBe(0);
+  const selected = Object.keys(FEATURES).filter(name => name !== "gemini");
+  expect(await json(join(home, STATE))).toEqual({ version: 1, features: selected });
+  const again = await install(home, "--apply");
+  expect(again.stdout).toContain(`features=${selected.join(",")}`);
+  expect(again.stdout).toContain("Nothing to change.");
+  expect((await install(home, "--audit")).code).toBe(0);
+  expect(await readdir(join(home, ".omp"))).not.toContain("plugins");
+  const omp = await yaml(join(home, ".omp/agent/config.yml"));
+  expect(JSON.stringify([omp.modelRoles, omp.retry, omp.task])).not.toContain("antigravity-acp-provider");
+  expect(omp.modelRoles.review).toBe("openai-codex/gpt-6.3-astra:high");
+  expect(omp.modelRoles.review_claude).toBe("anthropic/claude-opus-5-5:high");
+  const profiles = (await json(paseo)).daemon.agentProfiles;
+  expect(profiles.map(p => p.id)).not.toContain("review");
+  expect(JSON.stringify(profiles)).not.toMatch(/gemini|antigravity|use review/);
+  // Adding a feature later is remembered the same way.
+  expect((await install(home, "--features", Object.keys(FEATURES).join(","), "--apply")).code).toBe(0);
+  expect((await json(join(home, STATE))).features).toContain("gemini");
+});
+
+test("leaving Gemini out later retires the shipped Gemini profiles but keeps a custom one", async () => {
+  const home = await newHome();
+  const paseo = await put(home, ".paseo/config.json", {});
+  expect((await install(home, "--apply")).code).toBe(0);
+  const custom = { id: "my-gemini", name: "Mine", provider: "omp", model: "antigravity-acp-provider/gemini-4-neon" };
+  const installed = await json(paseo);
+  installed.daemon.agentProfiles.push(custom);
+  await put(home, ".paseo/config.json", installed);
+  expect((await install(home, "--without", "gemini", "--apply")).code).toBe(0);
+  const ids = (await json(paseo)).daemon.agentProfiles.map(p => p.id);
+  expect(ids).not.toContain("review");
+  expect(ids).not.toContain("second-opinion");
+  expect(ids).toContain("my-gemini");
+});
+
+test("the adapter registration keeps the user's plugins and refuses a patch the harness did not register", async () => {
+  const home = await newHome();
+  const local = { name: "omp-plugins", private: true, dependencies: { "other-plugin": "1.2.3", "omp-antigravity-acp-provider": "0.3.9" }, trustedDependencies: ["x"] };
+  const path = await put(home, PLUGINS, local);
+  const { stdout, code } = await install(home, "--apply", "--only", "omp");
+  expect(code).toBe(0);
+  expect(await json(path)).toEqual({
+    ...local,
+    dependencies: { "other-plugin": "1.2.3", "omp-antigravity-acp-provider": "0.4.4" },
+    patchedDependencies: { "omp-antigravity-acp-provider@0.4.4": "patches/omp-antigravity-acp-provider@0.4.4.patch" },
+  });
+  expect(await readFile(join(home, ".omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch"), "utf8")).toBe(
+    await readFile(join(repo, "omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch"), "utf8"),
+  );
+  expect(stdout).toContain(`bun install --cwd ${JSON.stringify(join(home, ".omp/plugins"))} --ignore-scripts --omit=peer`);
+  const [backup] = await readdir(join(home, ".omp/config-backups"));
+  expect(await json(join(home, ".omp/config-backups", backup, PLUGINS))).toEqual(local);
+  const audit = await install(home, "--audit");
+  expect(audit.code).toBe(1);
+  expect(audit.stderr).toContain("ACP patch not applied");
+  expect(audit.stderr).toContain("bun install --cwd");
+
+  for (const patches of [
+    { "omp-antigravity-acp-provider@0.4.4": "patches/mine.patch" },
+    { "omp-antigravity-acp-provider@0.3.9": "patches/omp-antigravity-acp-provider@0.3.9.patch" },
+  ]) {
+    const other = await newHome();
+    const foreign = { dependencies: { "omp-antigravity-acp-provider": "0.4.4" }, patchedDependencies: patches };
+    const target = await put(other, PLUGINS, foreign);
+    const refused = await install(other, "--apply");
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain("remove that registration");
+    expect(await json(target)).toEqual(foreign);
+    expect(await readdir(join(other, ".omp"))).toEqual(["plugins"]);
+  }
+});
+
+test("component versions are compared with the supported range before anything is written", async () => {
+  expect(versionStatus("omp", "omp/19.8.6\n").status).toBe("ok");
+  expect(versionStatus("omp", "omp/19.4.8").status).toBe("below");
+  expect(versionStatus("paseo", "0.23.0").status).toBe("above");
+  expect(versionStatus("paseo", undefined).status).toBe("missing");
+  expect(versionStatus("omp", "unknown build").status).toBe("unreadable");
+  expect(versionStatus("omp", "omp/19.4.8").message).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.6");
+
+  for (const [env, status] of [
+    [{ FAKE_OMP_VERSION: "19.4.8" }, "outside"], [{ FAKE_OMP_VERSION: "20.0.0" }, "outside"],
+    [{ FAKE_OMP_VERSION: "dev" }, "no readable version"], [{ PATH: "/nonexistent" }, "not installed"],
+  ]) {
+    const home = await newHome();
+    const preview = await installWith(env, home);
+    expect(preview.code).toBe(0);
+    expect(preview.stdout).toContain(`warning: OMP`);
+    expect(preview.stdout).toContain(status);
+    const refused = await installWith(env, home, "--apply");
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.6");
+    expect(await readdir(home)).toEqual([]);
+  }
+
+  // An installed Paseo outside the range stops an install that includes Paseo; a missing one does not.
+  const home = await newHome();
+  await put(home, ".paseo/config.json", {});
+  expect((await installWith({ FAKE_PASEO_VERSION: "0.20.1" }, home, "--apply")).stderr).toContain("npm install -g @getpaseo/cli@0.22.1");
+  expect((await installWith({ FAKE_PASEO_VERSION: "0.20.1" }, home, "--only", "omp", "--apply")).code).toBe(0);
+  const noPaseo = await newHome();
+  const ompOnly = join(noPaseo, "bin");
+  await put(noPaseo, "bin/omp", '#!/bin/sh\necho "omp/19.8.6"\n', 0o755);
+  await put(noPaseo, ".paseo/config.json", {});
+  const missing = await installWith({ PATH: ompOnly }, noPaseo, "--apply");
+  expect(missing.code, missing.stderr).toBe(0);
+  expect(missing.stdout).toContain("Paseo is not installed");
+
+  // The installer pins the adapter itself, so an older one is reported, not refused.
+  const adapter = await newHome();
+  await seedAdapter(adapter, "0.3.9", false);
+  const old = await install(adapter, "--apply");
+  expect(old.code).toBe(0);
+  expect(old.stdout).toContain("omp-antigravity-acp-provider 0.3.9 is outside the supported range");
+  expect(old.stdout).toContain("review launcher is pinned to 0.4.4");
+});
+
+test("the audit asks a running Paseo daemon for the three OMP providers", async () => {
+  const home = await newHome();
+  await put(home, ".paseo/config.json", {});
+  expect((await install(home, "--without", "gemini", "--apply")).code).toBe(0);
+  const listed = statuses => JSON.stringify(Object.entries(statuses).map(([provider, status]) => ({ provider, status })));
+  const ready = await installWith({ FAKE_PASEO_PROVIDERS: listed({ omp: "available", "omp-lead": "available", "omp-review": "available", claude: "unavailable" }) }, home, "--audit");
+  expect(ready.code, ready.stderr).toBe(0);
+  const stale = await installWith({ FAKE_PASEO_PROVIDERS: listed({ omp: "available", "omp-lead": "available", "omp-review": "unavailable" }) }, home, "--audit");
+  expect(stale.code).toBe(1);
+  expect(stale.stderr).toContain("omp-review is unavailable; run `paseo reload`");
+  const offline = await install(home, "--audit");
+  expect(offline.code).toBe(0);
+  expect(offline.stdout).toContain("provider check skipped");
+});
+
+test("an apply records a recovery manifest and warns about targets others can write", async () => {
+  const home = await newHome();
+  await put(home, ".omp/agent/AGENTS.md", "# Mine\n", 0o664);
+  const { stdout, code } = await install(home, "--without", "gemini", "--apply");
+  expect(code).toBe(0);
+  expect(stdout).toMatch(/block\s+\.omp\/agent\/AGENTS\.md\s+\(warning: writable by group or others/);
+  const root = join(home, ".omp/config-backups");
+  const [backup] = await readdir(root);
+  const { version, planned } = await json(join(root, backup, "manifest.json"));
+  expect(version).toBe(1);
+  expect(planned).toContainEqual({ path: ".omp/agent/AGENTS.md", action: "replace", undo: "restore the saved copy" });
+  expect(planned).toContainEqual({ path: STATE, action: "create", undo: "check, then delete the new file" });
+  expect((await stat(join(root, backup, "manifest.json"))).mode & 0o777).toBe(0o600);
+});
+
+// The last published harness. A shallow clone lacks it; CI fetches the full history.
+const published = "e719d54";
+const hasPublished = Bun.spawnSync(["git", "-C", repo, "cat-file", "-e", `${published}^{commit}`]).exitCode === 0;
+
+test.skipIf(!hasPublished)("an install from the e719d54 harness updates cleanly and keeps local settings", async () => {
+  const old = await newHome();
+  const archive = Bun.spawnSync(["git", "-C", repo, "archive", published], { stdout: "pipe" });
+  expect(archive.exitCode).toBe(0);
+  expect(Bun.spawnSync(["tar", "-x", "-C", old], { stdin: archive.stdout }).exitCode).toBe(0);
+  const home = await newHome();
+  const paseo = await put(home, ".paseo/config.json", { daemon: { auth: { password: "kept-hash" } } }, 0o600);
+  const run = async (script, ...args) => {
+    const child = Bun.spawn([process.execPath, join(script, "scripts/install.mjs"), "--home", home, ...args], {
+      stdout: "pipe", stderr: "pipe", env: { HOME: process.env.HOME, PATH: bin },
+    });
+    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+    return { stdout, stderr, code };
+  };
+  expect((await run(old, "--apply")).code).toBe(0);
+
+  const config = join(home, ".omp/agent/config.yml");
+  await writeFile(config, `${await readFile(config, "utf8")}theme: dark\nmodelRoles2: kept\n`);
+  const omp = await yaml(config);
+  omp.modelRoles.mine = "local/model";
+  omp.retry.fallbackChains["local/model"] = ["anthropic/claude-opus-5-5"];
+  await writeFile(config, Bun.YAML.stringify(omp, null, 2));
+  const installed = await json(paseo);
+  const custom = { id: "mine", name: "Mine", provider: "omp", model: "local/model" };
+  installed.daemon.agentProfiles.push(custom);
+  installed.agents.providers.claude = { enabled: false };
+  await put(home, ".paseo/config.json", installed, 0o600);
+  await writeFile(join(home, ".omp/agent/AGENTS.md"), `# Mine\n\n${await readFile(join(home, ".omp/agent/AGENTS.md"), "utf8")}\nAfter.\n`);
+
+  const update = await run(repo, "--apply");
+  expect(update.code, update.stderr).toBe(0);
+  await seedAdapter(home);
+  const audit = await run(repo, "--audit");
+  expect(audit.code, audit.stderr).toBe(0);
+
+  const after = await yaml(config);
+  expect(after.theme).toBe("dark");
+  expect(after.modelRoles2).toBe("kept");
+  expect(after.modelRoles.mine).toBe("local/model");
+  expect(after.retry.fallbackChains["local/model"]).toEqual(["anthropic/claude-opus-5-5"]);
+  expect(after.modelRoles.review).toStartWith("antigravity-acp-provider/gemini-helium:xhigh");
+  const updated = await json(paseo);
+  expect(updated.daemon.auth).toEqual({ password: "kept-hash" });
+  expect(updated.daemon.agentProfiles).toContainEqual(custom);
+  expect(updated.daemon.agentProfiles.find(p => p.id === "review")).toMatchObject({ model: "antigravity-acp-provider/gemini-helium", thinkingOptionId: "xhigh" });
+  expect(updated.agents.providers.claude).toEqual({ enabled: false });
+  const agents = await readFile(join(home, ".omp/agent/AGENTS.md"), "utf8");
+  expect(agents).toStartWith("# Mine\n\n");
+  expect(agents).toEndWith("\nAfter.\n");
+  expect((await stat(paseo)).mode & 0o777).toBe(0o600);
 });

@@ -10,7 +10,7 @@ The [OMP configuration](../omp/config.yml) is the source for ordinary roles, thi
 | --- | --- | --- |
 | Claude | `anthropic` | Opus 5.5, Sonnet 5.5, Haiku 5.5; a fallback chain also covers manual Fable sessions |
 | ChatGPT | `openai-codex` | GPT-6.3 Astra |
-| Google Antigravity | `antigravity-acp-provider` | Gemini 4 Neon, Hydrogen and optional Carbon |
+| Google Antigravity | `antigravity-acp-provider` | Gemini Helium, Gemini 4 Neon, Hydrogen and optional Carbon |
 
 Provider-qualified selectors distinguish a subscription route from pay-per-token providers. Verify your authentication method separately, especially for the [Gemini adapter](gemini-acp.md).
 
@@ -26,14 +26,16 @@ OMP resolves a comma list at runtime. An enabled provider with credentials can s
 | `smol`, `commit` | Astra → Haiku → Hydrogen | low |
 | `prewalk` | Astra → Sonnet | high |
 | `judge` | Haiku | session default |
-| `review` | Neon → Astra, for Claude-authored work | high |
-| `review_claude` | Neon → Opus, for GPT-authored work | high |
+| `review` | Helium → Astra, for Claude-authored work | Helium xhigh; Astra high |
+| `review_claude` | Helium → Opus, for GPT-authored work | Helium xhigh; Opus high |
 
-The lead starts at `medium`, where Anthropic's [Opus 5.5 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5#calibrate-effort) says to start. A small check ran four read-only tasks (source analysis, plan review, patch review, implementation plan) twice at each level. `medium` and `high` both met all 15 rubric items in both runs, and the median run took 41 s at `medium` and 65 s at `high`. Both levels got full marks, so the check does not show they are equal on harder work. Review pins stay at `high`.
+The Gemini candidates belong to the installer's `gemini` feature. With `--without gemini`, every `antigravity-acp-provider` entry is dropped from the roles, chains, thresholds and per-call model list, so `review` is Astra and `review_claude` is Opus. Helium is the harness's review choice because it spends less of the Antigravity quota than Neon high; Google itself describes Neon and Carbon as its review models (see [the Gemini route](gemini-acp.md#before-you-start)).
+
+The lead starts at `medium`, where Anthropic's [Opus 5.5 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5#calibrate-effort) says to start. A small check ran four read-only tasks (source analysis, plan review, patch review, implementation plan) twice at each level. `medium` and `high` both met all 15 rubric items in both runs, and the median run took 41 s at `medium` and 65 s at `high`. Both levels got full marks, so the check does not show they are equal on harder work. Review pins stay at `high`, except Helium at `xhigh`.
 
 The [workbench](../omp/skills/omp-paseo-workbench/SKILL.md) uses a read-only plan check before staged work and a separate check on the final patch. Staged work includes material risk, multiple subsystems or an open design. Only mirroring a predetermined, reversible, low-risk setting can waive the plan check. Other work gets direct verification and a review on request.
 
-**Select the reviewer by the actual author, including model switches.** For a GPT or Gemini plan, pin Opus; for a Claude plan, pin Neon or enabled Astra. For a GPT diff use `reviewer-claude`; for a Claude diff use `reviewer`. For a Gemini diff pin Opus or enabled Astra. For mixed authors, pick an uninvolved family or split the review. The [routing extension](../omp/extensions/review-routing.ts) selects one eligible model before dispatch and prevents a silent retry on another model. A quota notice or a review by an author does not count. Check the model that actually answered.
+**Select the reviewer by the actual author, including model switches.** For a GPT or Gemini plan, pin Opus; for a Claude plan, pin Helium or enabled Astra. For a GPT diff use `reviewer-claude`; for a Claude diff use `reviewer`. For a Gemini diff pin Opus or enabled Astra. For mixed authors, pick an uninvolved family or split the review. The [routing extension](../omp/extensions/review-routing.ts) selects one eligible model before dispatch and prevents a silent retry on another model. A quota notice or a review by an author does not count. Check the model that actually answered.
 
 For independent native reviews put `Authors: gpt` on the first line of each item's `task`, not in `context` or `steps`. List the actual families once each, for example `Authors: gpt,claude` after a Claude lead fixes GPT code. The guard excludes declared authors even when the preferred reviewer is unavailable. It cannot infer authorship. Recheck the actual contributors after fixes. Ordinary reviews without a declaration still run but do not establish independence.
 
@@ -47,7 +49,7 @@ OMP uses `usageAwareFallback` with a 3% reserve and `auto` policy. When quota re
 
 ## The Advisor
 
-Automatic final-answer review is off. The separate [decision check](../omp/skills/omp-paseo-workbench/references/decision.md) consults Carbon at most once for costly design risk, two failed fixes of the same defect or conflicting diagnoses. Never spend it just because work is long, Neon is out of quota or a review is required. The lead carries the decision across handoffs. The runtime journal covers one parent branch, not other sessions or independent invocations of the Paseo CLI.
+Automatic final-answer review is off. The separate [decision check](../omp/skills/omp-paseo-workbench/references/decision.md) consults Carbon at most once for costly design risk, two failed fixes of the same defect or conflicting diagnoses. Never spend it just because work is long, Helium is out of quota or a review is required. The lead carries the decision across handoffs. The runtime journal covers one parent branch, not other sessions or independent invocations of the Paseo CLI.
 
 ## Compaction
 
@@ -57,17 +59,17 @@ The trigger is 300,000 input tokens. Astra has a fixed `f300000` override. The 4
 
 - Use `/switch` for one session. Saving a default through `/model` changes a managed role.
 - `prewalk.into` must point to `@prewalk`, not a comma list.
-- This distribution does not change the runtime behind `/btw` or install a local model. Do not assume a side question stays on your machine.
+- This distribution does not install a local model. Do not assume a side question stays on your machine.
 - A provider switch can lose prompt-cache reuse. A switch is not a verified latency or cost saving.
 
 ## Adapting to your subscriptions
 
-**Astra missing from the model list.** A menu entry does not register a model with OMP. After signing in to Codex, run `omp models refresh` and check `omp models find gpt-6.3-astra` for the `openai-codex` provider. OMP 19.4.8 does not bundle that entry. If it remains unavailable, use the no-Codex configuration below.
+**Astra missing from the model list.** A menu entry does not register a model with OMP. After signing in to Codex, run `omp models refresh` and check `omp models find gpt-6.3-astra` for the `openai-codex` provider. If it remains unavailable, use the no-Codex configuration below.
 
 **No Codex.** Preview `bun scripts/install.mjs --gpt off`, then append `--apply`. Managed GPT candidates, fallback entries, thresholds, review pins and both launch menus change together. Implementation moves to Opus, small tasks to Haiku, and prewalk to Sonnet. An ordinary install preserves the disabled provider. Use `--gpt on --apply` to reverse it. The switch does not delete logins or edit custom roles.
 
 **No Claude.** Change the default, plan, judge and non-Gemini review choices to models you can run. Keep a matching catalog entry for the default and choose a reviewer who did not author the work. The installer cannot substitute for a missing independent family.
 
-**No Gemini.** Do not launch the fixed Neon or Carbon profiles. Use an eligible native reviewer: Opus for GPT, enabled Astra for Claude. The Paseo Opus profile can also check GPT work. If none is independent, report the missing review. Do not treat an unavailable adapter as permission to run the author instead.
+**No Gemini.** Install with `--without gemini`. The roles, chains and per-call list lose their Gemini entries, `~/.omp/plugins` is left alone, and the Paseo `review` and `second-opinion` profiles are left out or, when an earlier install wrote them unchanged, removed. Native reviews then pin Opus for GPT work and enabled Astra for Claude work; the Paseo `plan-review` profile can also check GPT work. If none is independent, report the missing review. Do not treat an unavailable adapter as permission to run the author instead.
 
 Run `bun test` after editing and use `bun scripts/install.mjs --audit` to compare the selected files to the installed configuration.

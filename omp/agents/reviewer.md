@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: "Claude diff: read-only Neon, then enabled Astra. Pin Astra for Gemini."
+description: "Claude diff: read-only Helium, then enabled Astra. Pin Astra for Gemini."
 tools: read, grep, glob
 model: "@review"
 structured: true

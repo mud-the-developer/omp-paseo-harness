@@ -11,7 +11,7 @@ type Policy = { modelRoles: Record<string, string>; disabledProviders?: string[]
 
 const astra = "openai-codex/gpt-6.3-astra:high";
 const opus = "anthropic/claude-opus-5-5:high";
-const neon = "antigravity-acp-provider/gemini-4-neon:high";
+const helium = "antigravity-acp-provider/gemini-helium:xhigh";
 const carbonModel = "antigravity-acp-provider/gemini-4-carbon";
 const carbon = `${carbonModel}:high`;
 const decisionMarker = "workbench.decision-check";
@@ -25,89 +25,200 @@ function reviewer(name?: string): Review | undefined {
 
 function allowed(agent: Review, model: string) {
   if (agent === "decision-check") return model === carbon;
-  return model === neon || (model === astra && agent !== "reviewer-claude") ||
+  return model === helium || (model === astra && agent !== "reviewer-claude") ||
     (model === opus && agent !== "reviewer");
 }
 
 // Only a per-item declaration describes the work under review. The lead may not have written it.
-const reviewerByFamily = new Map([["gpt", astra], ["claude", opus], ["gemini", neon]]);
-// Outside the reserved first line, a quoted manifest's authors key is not a declaration.
-const authorMarker = /(?<![\p{L}\p{N}])authors?[ \t*_`]*[:=-][ \t*_`]*(?:gpt|claude|gemini)(?=[ \t*_`]*(?:$|[,;.)\]]))/imu;
-function authorExclusions(input: Input, task: Task) {
-  if (authorMarker.test(input.context ?? "") || task.steps?.some(step => authorMarker.test(step))) return null;
-  const text = task.task?.trimStart() ?? "";
+const reviewerByFamily = new Map([["gpt", astra], ["claude", opus], ["gemini", helium]]);
+// Block quotations and quoted manifest keys are evidence, not routing instructions.
+// A bare marker (including inline code or a list item) must not downgrade to general review.
+const authorField = /(?<![\p{L}\p{N}])authors?[\s*_`]*[:=：–—-][\s*_`]*/giu;
+const listItem = /^\s*(?:[-+*]|\d+[.)])\s+/;
+// A family token or provider/model selector, not a person's name like Claude Shannon.
+const authorFamily = /(?:^|[,;&+]|\band\b)[\s*_`(\[]*(?:[\w.-]+\/)?(?:gpt|claude|gemini)(?=[-:\d]|[\s*_`]*(?:$|[,;.()\]/&+]|\band\b))/iu;
+// A standalone plural declaration also covers display names such as "Claude Opus".
+// Keep the stricter token boundary for singular attribution and ordinary prose.
+const pluralFamily = /(?:^|[,;&+]|\band\b)[\s*_`(\[]*(?:[\w.-]+\/)?(?:gpt|claude|gemini)\b/iu;
+function hasDeclaration(text: string, afterHeader = false) {
+  if (!afterHeader && !/author/i.test(text)) return false;
+  let authorList: "empty" | "items" | "continuation" | undefined = afterHeader ? "continuation" : undefined;
+  let pluralList = false;
+  for (const line of text.split(/\r\n?|\n/)) {
+    if (!line.trim()) continue;
+    if (/^\s*>/.test(line)) {
+      authorList = undefined;
+      continue;
+    }
+    if (authorList) {
+      const item = listItem.exec(line);
+      const value = item ? line.slice(item[0].length) : line;
+      if (pluralList && pluralFamily.test(value)) return true;
+      const family = authorFamily.exec(value);
+      // After a complete header, an ordinary instruction can mention a model in prose.
+      if (family && (authorList !== "continuation" || family.index === 0)) return true;
+      // Only a separate empty field introduces a list of names. Bullets after a
+      // complete header can be ordinary instructions mentioning models in prose.
+      if (!item) authorList = undefined;
+      else if (authorList === "empty") authorList = "items";
+    }
+    for (const field of line.matchAll(authorField)) {
+      const value = line.slice(field.index + field[0].length);
+      if (authorFamily.test(value)) return true;
+      // Only a standalone field can open a list, not prose ending in "ask the author:".
+      const prefix = line.slice(0, field.index).replace(listItem, "");
+      if (!/^[\s#*_`]*$/.test(prefix)) continue;
+      const plural = /^authors/i.test(field[0]);
+      if (!value) {
+        authorList = "empty";
+        pluralList = plural;
+      } else if (plural && (pluralFamily.test(value) || /^[\p{L}\p{N}_-]+\s*$/u.test(value))) return true;
+    }
+  }
+  return authorList === "empty";
+}
+
+type Authorship = { kind: "invalid" | "general" } | { kind: "declared"; excluded: Set<string> };
+function authorship(task: Task): Authorship {
+  const text = task.task ?? "";
   const line = /^Authors:([^\r\n]*)/i.exec(text);
-  if (!line) return authorMarker.test(text) ? null : undefined;
-  if (task.steps || authorMarker.test(text.slice(line[0].length))) return null;
+  if (!line) {
+    const malformed = /^\s*authors[ \t]*[:=：–—-](?![ \t]*[\[{"'])/i.test(text);
+    return { kind: malformed || hasDeclaration(text) ? "invalid" : "general" };
+  }
+  if (hasDeclaration(text.slice(line[0].length), true)) return { kind: "invalid" };
   const excluded = new Set<string>();
   for (const name of line[1].split(",")) {
     const model = reviewerByFamily.get(name.trim().toLowerCase());
-    if (!model || excluded.has(model)) return null;
+    if (!model || excluded.has(model)) return { kind: "invalid" };
     excluded.add(model);
   }
-  return excluded;
+  return { kind: "declared", excluded };
 }
 
-export async function pinReviews(input: Input, policy: Policy, available: (model: string) => Promise<boolean>) {
+type Availability = boolean | "missing" | "depleted" | "reserve" | "unknown";
+function rejection(input: Input, index: number, reason: string): { block: true; reason: string; input?: never } {
+  return { block: true, reason: input.tasks ? `Item ${index + 1}: batch rejected; no tasks dispatched. ${reason}` : reason };
+}
+
+export async function pinReviews(input: Input, policy: Policy, available: (model: string) => Promise<Availability>,
+    notifyGeneral?: (index: number) => void) {
   const tasks = input.tasks ?? [input];
   const pinned = [];
-  for (const task of tasks) {
+  const checked = tasks.length > 1 ? new Map<string, Availability>() : undefined;
+  const sharedDeclaration = hasDeclaration(input.context ?? "");
+  let firstGeneral: number | undefined;
+  for (const [index, task] of tasks.entries()) {
     const agent = reviewer(task.agent);
     if (!agent) {
       pinned.push(task);
       continue;
     }
-    if (agent === "decision-check" && (tasks.length !== 1 || task.steps !== undefined ||
+    const reject = (reason: string) => rejection(input, index, reason);
+    if (agent === "decision-check" && (tasks.length !== 1 || task.steps?.length ||
         !decisionTrigger.test(task.task?.trim() ?? ""))) {
-      return { block: true, reason: "Send one decision-check alone with [design-risk], [two-failed-fixes] or [conflicting-diagnoses] and the decision." };
+      return reject("Send one decision-check alone with [design-risk], [two-failed-fixes] or [conflicting-diagnoses] and the decision.");
     }
-    if (input.tools?.length || task.tools?.length) {
-      return { block: true, reason: `${agent} cannot receive extra tools.` };
+    if (input.tools?.length || task.tools?.length) return reject(`${agent} cannot receive extra tools.`);
+    if (task.steps && (task.steps.length ? task.task !== undefined || task.steps.some(step => !step.trim()) : !task.task?.trim())) {
+      return reject("Send either a review task or non-empty stages. Independent reviews require a task with Authors: first.");
     }
-    const excluded = authorExclusions(input, task);
-    if (excluded === null || (excluded && agent === "decision-check")) {
-      return { block: true, reason: "Put one Authors: gpt,claude,gemini list (actual families only) first in each review task, not in context, steps or advice." };
+    const authors = authorship(task);
+    if (sharedDeclaration || task.steps?.some(step => hasDeclaration(step)) || authors.kind === "invalid" ||
+        (authors.kind === "declared" && agent === "decision-check")) {
+      return reject("Put one Authors: gpt,claude,gemini list (actual families only) first in each review task, not in context, steps or advice.");
     }
-    if (excluded?.size === reviewerByFamily.size) {
-      return { block: true, reason: "All reviewer families contributed. Split the review by author." };
-    }
-    if (excluded?.has(neon) && !task.model) {
-      return { block: true, reason: "Pin a non-author model for Gemini-authored work." };
-    }
+    // Declarations exclude candidates; they never establish actual author or reviewer provenance.
+    const excluded = authors.kind === "declared" ? authors.excluded : undefined;
+    if (!excluded && agent !== "decision-check") firstGeneral ??= index;
+    if (excluded?.size === reviewerByFamily.size) return reject("All reviewer families contributed. Split the review by author.");
+    if (excluded?.has(helium) && !task.model) return reject("Pin a non-author model for Gemini-authored work.");
     if (agent === "plan-review" && !task.model) {
-      return { block: true, reason: "Pin a non-author model for plan-review: Opus for GPT or Gemini, Neon for Claude (Astra if eligible and Neon unavailable)." };
+      return reject("Pin a non-author model for plan-review. Recommended: Opus for GPT or Gemini, Helium for Claude (Astra if eligible and Helium unavailable).");
+    }
+    const role = agent === "reviewer" ? "review" : "review_claude";
+    const chain = policy?.modelRoles?.[role];
+    if ((agent === "reviewer" || agent === "reviewer-claude") && (typeof chain !== "string" || !chain.trim())) {
+      return reject(`Restore modelRoles.${role} in ~/.omp/agent/config.yml.`);
+    }
+    if (policy.disabledProviders !== undefined && (!Array.isArray(policy.disabledProviders) ||
+        !policy.disabledProviders.every(provider => typeof provider === "string" && !!provider && provider.trim() === provider))) {
+      return reject("Check disabledProviders in ~/.omp/agent/config.yml.");
     }
     const candidates = agent === "decision-check" ? [carbon] : agent === "plan-review" ? [task.model!] :
-      policy.modelRoles[agent === "reviewer" ? "review" : "review_claude"].split(",").map(s => s.trim());
+      chain.split(",").map(s => s.trim());
+    const unavailable = new Set<string>();
     let model;
     for (const candidate of candidates) {
       // An explicit pin (notably for Gemini-authored work) must never be substituted.
       if (task.model !== undefined && task.model !== candidate) continue;
-      if (excluded?.has(candidate)) continue;
-      if (policy.disabledProviders?.includes(candidate.split("/", 1)[0])) continue;
-      if (allowed(agent, candidate) && await available(candidate)) {
+      if (excluded?.has(candidate)) {
+        unavailable.add("declared author excluded");
+        continue;
+      }
+      if (!allowed(agent, candidate)) continue;
+      if (policy.disabledProviders?.includes(candidate.split("/", 1)[0])) {
+        unavailable.add("provider disabled (check disabledProviders)");
+        continue;
+      }
+      let status = checked?.get(candidate);
+      if (status === undefined) {
+        try {
+          status = await available(candidate);
+        } catch {
+          return reject(`Availability lookup failed for ${candidate}. Check provider status before retrying.`);
+        }
+        checked?.set(candidate, status);
+      }
+      if (status === true) {
         model = candidate;
         break;
       }
+      if (status === "missing") unavailable.add("model not registered");
+      else if (status === "depleted") unavailable.add("quota depleted");
+      else if (status === "reserve") unavailable.add("quota at reserve (check retry.usageReservePct)");
+      else if (status === false) unavailable.add("candidate unavailable");
+      else return reject(`Availability unknown for ${candidate}. Check provider status before retrying.`);
     }
-    if (!model) return { block: true, reason: `No eligible independent model for ${agent}. Do not use the writer as reviewer.` };
-    pinned.push({ ...task, model });
+    if (!model) {
+      const why = unavailable.size ? [...unavailable].join("; ") : "no allowed candidate matches the role or pin";
+      return reject(`No eligible model for ${agent}: ${why}. Check the model pin and ~/.omp/agent/config.yml.`);
+    }
+    const item = { ...task, model };
+    // OMP rejects task + steps even when steps is empty. Never drop actual stages.
+    if (item.steps?.length === 0) delete item.steps;
+    pinned.push(item);
   }
+  if (firstGeneral !== undefined) notifyGeneral?.(firstGeneral);
   return { input: input.tasks ? { ...input, tasks: pinned } : pinned[0] };
 }
 
 async function route(input: Input, ctx: ExtensionContext) {
   // Use the managed global roles, not a project's aliases or a bundled runtime's virtual imports.
-  const policy = Bun.YAML.parse(await Bun.file(new URL("../config.yml", import.meta.url)).text()) as Policy;
-  const models = ctx.models.list();
+  const index = (input.tasks ?? [input]).findIndex(task => reviewer(task.agent));
+  let policy: Policy;
+  try {
+    policy = Bun.YAML.parse(await Bun.file(new URL("../config.yml", import.meta.url)).text()) as Policy;
+  } catch {
+    return rejection(input, index, "Cannot read or parse ~/.omp/agent/config.yml. Restore the managed review settings.");
+  }
+  const reserve = policy?.retry?.usageReservePct;
+  if (!Number.isFinite(reserve) || reserve < 0 || reserve > 100) {
+    return rejection(input, index, "Check retry.usageReservePct in ~/.omp/agent/config.yml.");
+  }
+  let models: readonly { provider: string; id: string; baseUrl: string }[] | undefined;
   return pinReviews(input, policy, async selector => {
-    const base = selector.replace(/:high$/, "");
+    models ??= ctx.models.list();
+    const base = selector.replace(/:x?high$/, "");
     const model = models.find(m => `${m.provider}/${m.id}` === base);
-    if (!model) return false;
+    if (!model) return "missing";
     const { state } = await ctx.modelRegistry.authStorage.health.model(model.provider, {
-      modelId: model.id, baseUrl: model.baseUrl, reserveFraction: policy.retry.usageReservePct / 100,
+      modelId: model.id, baseUrl: model.baseUrl, reserveFraction: reserve / 100,
     });
-    return state !== "depleted" && state !== "reserve";
+    if (state === "depleted" || state === "reserve") return state;
+    return state === "healthy" ? true : "unknown";
+  }, item => {
+    ctx.ui?.notify(`Item ${item + 1} has no Authors: line. Unmarked reviews are general reviews; independence not established.`, "warning");
   });
 }
 
@@ -151,7 +262,7 @@ function claimDecision(pi: ExtensionAPI, ctx: ExtensionContext) {
   return { block: true, reason: "No new user request for a decision-check. Do not retry or resume Carbon." };
 }
 
-// Paseo 0.20.1 passes the resolved provider/model (not a profile id) and
+// Paseo passes the resolved provider/model (not a profile id) and
 // returns the full agentId as tool result details. Never resume that agent.
 function isCarbon(selector?: string) {
   return /(?:^|\/)gemini-4-carbon(?:$|:)/i.test(selector?.trim() ?? "");
@@ -208,7 +319,7 @@ export default function (pi: ExtensionAPI) {
     const tasks = input.tasks ?? [input];
     if (!tasks.some(t => reviewer(t.agent))) return;
     const decision = reviewer(tasks[0]?.agent) === "decision-check";
-    if (decision && ctx.agent.kind !== "main") return { block: true, reason: "Only the lead can request a decision-check." };
+    if (decision && ctx.agent.kind !== "main") return rejection(input, 0, "Only the lead can request a decision-check.");
     const result = await route(input, ctx);
     if (decision && result.input) decisionCall = event.toolCallId;
     return result;

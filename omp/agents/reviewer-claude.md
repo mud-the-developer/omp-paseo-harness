@@ -1,6 +1,6 @@
 ---
 name: reviewer-claude
-description: "GPT diff: read-only Neon, then Opus. Pin Opus for Gemini."
+description: "GPT diff: read-only Helium, then Opus. Pin Opus for Gemini."
 tools: read, grep, glob
 model: "@review_claude"
 structured: true
