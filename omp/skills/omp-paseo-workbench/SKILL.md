@@ -26,6 +26,7 @@ Establish actual authors and model switches, including the lead if it edited the
 - `plan-review`: pin `anthropic/claude-opus-5-5:high` for GPT/Gemini plans. For Claude pin `antigravity-acp-provider/gemini-helium:xhigh`; alternative `openai-codex/gpt-6.3-astra:high` only when GPT is enabled.
 - Diff: GPT → `reviewer-claude` (Helium then Opus); Claude → `reviewer` (Helium then enabled Astra). Only here omit `model`: the extension pins the first eligible candidate.
 - Gemini diff: pin `reviewer-claude` to Opus or `reviewer` to enabled Astra. Mixed: pin an uninvolved family (Helium for GPT+Claude) or split by author. Use exact selectors above.
+- OMP caps a subagent's effort at its parent's. Before dispatching a planner or reviewer, write your reviewer's level (`xhigh` for Helium, else `high`) to `agent://<your id>/effort` if yours is lower; restore it once the review settles. Check the reported level.
 
 Verify actual authors, reviewer and model switches. The guard checks declarations, not provenance. For unmarked native reviews or unknown authors report “independence not established”. Neither these nor quota notices or same-family results count. Retry fresh only with an unused eligible pin (Helium may check non-Gemini plans), else report missing review.
 
