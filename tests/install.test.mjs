@@ -29,7 +29,7 @@ const tool = async (name, body) => {
   await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`);
   await chmod(join(bin, name), 0o755);
 };
-await tool("omp", 'echo "omp/${FAKE_OMP_VERSION-19.8.8}"');
+await tool("omp", 'echo "omp/${FAKE_OMP_VERSION-19.8.9}"');
 await tool("paseo", [
   'if [ "$1" = --version ]; then echo "${FAKE_PASEO_VERSION-0.22.1}"; exit 0; fi',
   'if [ "$1 $2" = "provider ls" ] && [ -n "$FAKE_PASEO_PROVIDERS" ]; then echo "$FAKE_PASEO_PROVIDERS"; exit 0; fi',
@@ -779,11 +779,14 @@ test("an upgrade drops the 0.4.4 harness patch registration, but only for the pu
 });
 test("component versions are compared with the supported range before anything is written", async () => {
   expect(versionStatus("omp", "omp/19.8.8\n").status).toBe("ok");
+  expect(versionStatus("omp", "omp/19.8.9").status).toBe("ok");
+  expect(versionStatus("omp", "omp/19.8.7").status).toBe("below");
+  expect(versionStatus("omp", "omp/19.8.10").status).toBe("above");
   expect(versionStatus("omp", "omp/19.4.8").status).toBe("below");
   expect(versionStatus("paseo", "0.23.0").status).toBe("above");
   expect(versionStatus("paseo", undefined).status).toBe("missing");
   expect(versionStatus("omp", "unknown build").status).toBe("unreadable");
-  expect(versionStatus("omp", "omp/19.4.8").message).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.8");
+  expect(versionStatus("omp", "omp/19.4.8").message).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.9");
 
   for (const [env, status] of [
     [{ FAKE_OMP_VERSION: "19.4.8" }, "outside"], [{ FAKE_OMP_VERSION: "20.0.0" }, "outside"],
@@ -796,7 +799,7 @@ test("component versions are compared with the supported range before anything i
     expect(preview.stdout).toContain(status);
     const refused = await installWith(env, home, "--apply");
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.8");
+    expect(refused.stderr).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.9");
     expect(await readdir(home)).toEqual([]);
   }
 

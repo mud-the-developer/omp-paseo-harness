@@ -75,7 +75,7 @@ bun scripts/install.mjs --without paseo-skills,ai-memory-off --apply
 
 ## 설치
 
-대상은 Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8이며 Paseo 0.22.1과 `omp-antigravity-acp-provider` 0.4.5는 선택이다. 지원 범위는 [`package.json`](package.json)의 `harness.supported`에 있다. 설치기는 쓰기 전에 범위 밖 버전을 알리고, OMP나 설치된 Paseo가 범위 밖이면 `--apply`를 거부한다. 사용할 구독은 OMP에서 로그인한다. Helium, Neon, Carbon을 쓰려면 [Gemini 확장](docs/gemini-acp.md)이 필요하다. 검토 실행기는 설치에 쓴 Bun을 사용하고, 데몬의 `PATH`에서 `omp`를 찾을 수 있어야 한다.
+대상은 Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8–19.8.9이며 Paseo 0.22.1과 `omp-antigravity-acp-provider` 0.4.5는 선택이다. 지원 범위는 [`package.json`](package.json)의 `harness.supported`에 있다. 설치기는 쓰기 전에 범위 밖 버전을 알리고, OMP나 설치된 Paseo가 범위 밖이면 `--apply`를 거부한다. 사용할 구독은 OMP에서 로그인한다. Helium, Neon, Carbon을 쓰려면 [Gemini 확장](docs/gemini-acp.md)이 필요하다. 검토 실행기는 설치에 쓴 Bun을 사용하고, 데몬의 `PATH`에서 `omp`를 찾을 수 있어야 한다.
 
 **로그인 후 Astra를 사용할 수 있는지 확인한다.** `omp models refresh`로 목록을 갱신한 뒤 `omp models find gpt-6.3-astra`로 찾는다. Codex 모델이 보이지 않으면 아래 미리 보기와 적용 명령에 `--gpt off`를 붙인다. Claude에 로그인하지 않으면 OMP가 Opus 대신 사용 가능한 다른 모델을 선택할 수 있다.
 

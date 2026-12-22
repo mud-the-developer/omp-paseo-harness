@@ -75,7 +75,7 @@ Read this before `--apply`. The install changes how your agents behave, not only
 
 ## Install
 
-Target: Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8, and optionally Paseo 0.22.1 and `omp-antigravity-acp-provider` 0.4.5. The supported range is in [`package.json`](package.json) under `harness.supported`: the installer reports a version outside it before writing anything, and `--apply` refuses while OMP or an installed Paseo is outside it. Set up the subscriptions you use in OMP. For Helium, Neon or Carbon, see the [optional Gemini adapter](docs/gemini-acp.md). The review launcher uses the installing Bun executable and requires `omp` on the daemon's `PATH`.
+Target: Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8–19.8.9, and optionally Paseo 0.22.1 and `omp-antigravity-acp-provider` 0.4.5. The supported range is in [`package.json`](package.json) under `harness.supported`: the installer reports a version outside it before writing anything, and `--apply` refuses while OMP or an installed Paseo is outside it. Set up the subscriptions you use in OMP. For Helium, Neon or Carbon, see the [optional Gemini adapter](docs/gemini-acp.md). The review launcher uses the installing Bun executable and requires `omp` on the daemon's `PATH`.
 
 **Check Astra availability after signing in.** Run `omp models refresh`, then `omp models find gpt-6.3-astra`. If the Codex model is missing, add `--gpt off` to the preview and apply commands below. Without a Claude login, OMP may select another available model instead of Opus.
 
