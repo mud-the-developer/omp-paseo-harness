@@ -64,8 +64,8 @@ async function put(home, relative, content, mode) {
 
 // What `bun install` leaves behind for the adapter. The pinned, patched one is the real tree that
 // this repository's own `bun install` patched, so the launcher's digest check passes on it.
-async function seedAdapter(home, version = "0.4.4", patched = true) {
-  if (version === "0.4.4" && patched) {
+async function seedAdapter(home, version = "0.4.5", patched = true) {
+  if (version === "0.4.5" && patched) {
     await mkdir(join(home, ADAPTER, ".."), { recursive: true });
     await cp(join(repo, "node_modules/omp-antigravity-acp-provider"), join(home, ADAPTER), { recursive: true, dereference: true });
     return;
@@ -719,11 +719,11 @@ test("the adapter registration keeps the user's plugins and refuses a patch the 
   expect(code).toBe(0);
   expect(await json(path)).toEqual({
     ...local,
-    dependencies: { "other-plugin": "1.2.3", "omp-antigravity-acp-provider": "0.4.4" },
-    patchedDependencies: { "omp-antigravity-acp-provider@0.4.4": "patches/omp-antigravity-acp-provider@0.4.4.patch" },
+    dependencies: { "other-plugin": "1.2.3", "omp-antigravity-acp-provider": "0.4.5" },
+    patchedDependencies: { "omp-antigravity-acp-provider@0.4.5": "patches/omp-antigravity-acp-provider@0.4.5.patch" },
   });
-  expect(await readFile(join(home, ".omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch"), "utf8")).toBe(
-    await readFile(join(repo, "omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch"), "utf8"),
+  expect(await readFile(join(home, ".omp/plugins/patches/omp-antigravity-acp-provider@0.4.5.patch"), "utf8")).toBe(
+    await readFile(join(repo, "omp/plugins/patches/omp-antigravity-acp-provider@0.4.5.patch"), "utf8"),
   );
   expect(stdout).toContain(`bun install --cwd ${JSON.stringify(join(home, ".omp/plugins"))} --ignore-scripts --omit=peer`);
   const [backup] = await readdir(join(home, ".omp/config-backups"));
@@ -734,11 +734,11 @@ test("the adapter registration keeps the user's plugins and refuses a patch the 
   expect(audit.stderr).toContain("bun install --cwd");
 
   for (const patches of [
-    { "omp-antigravity-acp-provider@0.4.4": "patches/mine.patch" },
+    { "omp-antigravity-acp-provider@0.4.5": "patches/mine.patch" },
     { "omp-antigravity-acp-provider@0.3.9": "patches/omp-antigravity-acp-provider@0.3.9.patch" },
   ]) {
     const other = await newHome();
-    const foreign = { dependencies: { "omp-antigravity-acp-provider": "0.4.4" }, patchedDependencies: patches };
+    const foreign = { dependencies: { "omp-antigravity-acp-provider": "0.4.5" }, patchedDependencies: patches };
     const target = await put(other, PLUGINS, foreign);
     const refused = await install(other, "--apply");
     expect(refused.code).toBe(1);
@@ -748,6 +748,35 @@ test("the adapter registration keeps the user's plugins and refuses a patch the 
   }
 });
 
+test("an upgrade drops the 0.4.4 harness patch registration, but only for the published file", async () => {
+  const oldKey = "omp-antigravity-acp-provider@0.4.4", oldPatch = `.omp/plugins/patches/${oldKey}.patch`;
+  const before = {
+    dependencies: { "other-plugin": "1.2.3", "omp-antigravity-acp-provider": "0.4.4" },
+    patchedDependencies: { "other-plugin@1.2.3": "patches/other.patch", [oldKey]: `patches/${oldKey}.patch` },
+  };
+  const published = await readFile(join(repo, "tests/fixtures/retired-acp-0.4.4.patch"), "utf8");
+  for (const patch of [undefined, `${published}\n`]) {
+    const home = await newHome();
+    const path = await put(home, PLUGINS, before);
+    if (patch) await put(home, oldPatch, patch);
+    const refused = await install(home, "--apply");
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain("remove that registration");
+    expect(await json(path)).toEqual(before);
+  }
+  const home = await newHome();
+  const path = await put(home, PLUGINS, before);
+  await put(home, oldPatch, published);
+  expect((await install(home, "--apply")).code).toBe(0);
+  expect(await json(path)).toEqual({
+    dependencies: { "other-plugin": "1.2.3", "omp-antigravity-acp-provider": "0.4.5" },
+    patchedDependencies: {
+      "other-plugin@1.2.3": "patches/other.patch",
+      "omp-antigravity-acp-provider@0.4.5": "patches/omp-antigravity-acp-provider@0.4.5.patch",
+    },
+  });
+  expect(await readFile(join(home, oldPatch), "utf8")).toBe(published);
+});
 test("component versions are compared with the supported range before anything is written", async () => {
   expect(versionStatus("omp", "omp/19.8.8\n").status).toBe("ok");
   expect(versionStatus("omp", "omp/19.4.8").status).toBe("below");
@@ -790,7 +819,7 @@ test("component versions are compared with the supported range before anything i
   const old = await install(adapter, "--apply");
   expect(old.code).toBe(0);
   expect(old.stdout).toContain("omp-antigravity-acp-provider 0.3.9 is outside the supported range");
-  expect(old.stdout).toContain("review launcher is pinned to 0.4.4");
+  expect(old.stdout).toContain("review launcher is pinned to 0.4.5");
 });
 
 test("the audit asks a running Paseo daemon for the three OMP providers", async () => {

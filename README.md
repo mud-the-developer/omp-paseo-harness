@@ -75,7 +75,7 @@ Read this before `--apply`. The install changes how your agents behave, not only
 
 ## Install
 
-Target: Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8, and optionally Paseo 0.22.1 and `omp-antigravity-acp-provider` 0.4.4. The supported range is in [`package.json`](package.json) under `harness.supported`: the installer reports a version outside it before writing anything, and `--apply` refuses while OMP or an installed Paseo is outside it. Set up the subscriptions you use in OMP. For Helium, Neon or Carbon, see the [optional Gemini adapter](docs/gemini-acp.md). The review launcher uses the installing Bun executable and requires `omp` on the daemon's `PATH`.
+Target: Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8, and optionally Paseo 0.22.1 and `omp-antigravity-acp-provider` 0.4.5. The supported range is in [`package.json`](package.json) under `harness.supported`: the installer reports a version outside it before writing anything, and `--apply` refuses while OMP or an installed Paseo is outside it. Set up the subscriptions you use in OMP. For Helium, Neon or Carbon, see the [optional Gemini adapter](docs/gemini-acp.md). The review launcher uses the installing Bun executable and requires `omp` on the daemon's `PATH`.
 
 **Check Astra availability after signing in.** Run `omp models refresh`, then `omp models find gpt-6.3-astra`. If the Codex model is missing, add `--gpt off` to the preview and apply commands below. Without a Claude login, OMP may select another available model instead of Opus.
 
@@ -123,7 +123,7 @@ An update keeps keys the harness does not manage, your own profiles, disabled pr
 | `~/.omp/agent/mcp.json` | Only an existing `ai-memory` entry under `mcpServers` gets `enabled: false`, and every other key is carried over. Without the file or the entry, or when the entry is already off, nothing is written. |
 | `~/.omp/agent/extensions/`, `agents/`, `review.yml`, `paseo-review.mjs` | Replace only the shipped extensions, four reviewer definitions, overlay and launcher. |
 | `~/.omp/agent/antigravity-acp-provider/config.json` | `gemini` only: merge `runtimeSource: cli`, `permissions: follow` and `nativeTools: disabled`; other keys stay. |
-| `~/.omp/plugins/package.json`, `~/.omp/plugins/patches/` | `gemini` only: copy the patch, then add the `omp-antigravity-acp-provider` 0.4.4 dependency and its `patchedDependencies` entry. Every other key and dependency stays. A different patch registered for the adapter is refused. The installer never runs `bun install`. |
+| `~/.omp/plugins/package.json`, `~/.omp/plugins/patches/` | `gemini` only: copy the patch, then add the `omp-antigravity-acp-provider` 0.4.5 dependency and its `patchedDependencies` entry. Every other key and dependency stays. The registration of the harness patch for 0.4.4 is dropped. A different patch registered for the adapter is refused. The installer never runs `bun install`. |
 | `~/.omp/agent/omp-paseo-harness.json` | The selected features, reused by later runs. |
 | `~/.agents/model-harness.json`, `~/.agents/skills/omp-paseo-workbench/` | Replaced. |
 | `~/.omp/agent/AGENTS.md` | A block between `<!-- BEGIN omp-paseo-harness -->` and `<!-- END … -->` is added, or replaced on a later run. Every byte outside the block is kept. The two marker lines are reserved: a file that mentions a marker anywhere else is refused. |
@@ -164,7 +164,7 @@ The following observations are **historical**, not a claim about the current rou
 
 Rechecked with OMP 19.4.3 and Paseo 0.19.1: the installer was applied to a scratch home, a 0.19.1 daemon started on the result found the `omp` provider available and listed Fable 5.2 with `medium` as its default thinking level, and the usage plugin loaded in that daemon. The community plugin and Gemini rechecks are in [docs/paseo.md](docs/paseo.md#community-plugins-next-to-this-setup) and [docs/gemini-acp.md](docs/gemini-acp.md).
 
-Checked for this version with OMP 19.8.8, Paseo 0.22.1 and Bun 1.4.4 in scratch homes, without logins: every feature alone with the features it needs, the full set and `--without gemini` applied and audited clean, the Gemini route after `bun install`; the test suite updated and audited an install by the previous published version, keeping local keys. The audit found the adapter that `bun install` produced identical to the launcher's pin. With OMP 19.8.6, that same adapter had Helium's 512,000-token limit, and the launcher accepted a Helium xhigh review there and refused the unpatched 0.4.4. Not run for this version: that launcher check, a Paseo daemon on the result, so the provider check, and a live Helium reply.
+Checked for this version with OMP 19.8.8, Paseo 0.22.1 and Bun 1.4.4 in scratch homes, without logins: every feature alone with the features it needs, the full set and `--without gemini` applied and audited clean, the Gemini route after `bun install`; the test suite updated and audited an install by the previous published version, keeping local keys. The audit found the adapter that `bun install` produced identical to the launcher's pin. With OMP 19.8.6 and the patched 0.4.4 adapter, Helium had its 512,000-token limit, and the launcher accepted a Helium xhigh review and refused the unpatched 0.4.4. Not run for this version: that launcher check, a Paseo daemon on the result, so the provider check, and a live Helium reply.
 
 Not checked:
 
@@ -182,6 +182,6 @@ Model names change. Keep the [roles](omp/config.yml), [menus and pins](paseo/con
 
 ## Credits and license
 
-MIT, see [LICENSE](LICENSE). The [ACP patch](omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch) changes two files of [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider), which is MIT; its license is in [`third-party/`](third-party/LICENSE.antigravity-acp-provider.txt).
+MIT, see [LICENSE](LICENSE). The [ACP patch](omp/plugins/patches/omp-antigravity-acp-provider@0.4.5.patch) changes two files of [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider), which is MIT; its license is in [`third-party/`](third-party/LICENSE.antigravity-acp-provider.txt).
 
 This repository is not affiliated with OMP, Paseo, Anthropic, OpenAI or Google.

@@ -14,8 +14,8 @@ Helium at xhigh handles independent reviews, Neon and Hydrogen are fallbacks and
 
 | Piece | Value |
 | --- | --- |
-| Extension | [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider) [0.4.4](https://registry.npmjs.org/omp-antigravity-acp-provider/0.4.4) (MIT, [license](../third-party/LICENSE.antigravity-acp-provider.txt)). Requires Node.js 22.19 or later. |
-| Patch | [`omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch`](../omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch) changes the extension's table of model limits in `extension/runtime/models.ts` and the bundled `extension/runtime.mjs`: it adds Helium with 512,000 tokens of context and 65,536 of output, and lowers every Gemini entry from 1,048,576 to the 512,000-token context Antigravity enforces. Nothing else changes. |
+| Extension | [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider) [0.4.5](https://registry.npmjs.org/omp-antigravity-acp-provider/0.4.5) (MIT, [license](../third-party/LICENSE.antigravity-acp-provider.txt)). Requires Node.js 22.19 or later. |
+| Patch | [`omp/plugins/patches/omp-antigravity-acp-provider@0.4.5.patch`](../omp/plugins/patches/omp-antigravity-acp-provider@0.4.5.patch) changes the extension's table of model limits in `extension/runtime/models.ts` and the bundled `extension/runtime.mjs`: it adds Helium with 512,000 tokens of context and 65,536 of output, and lowers every Gemini entry from 1,048,576 to the 512,000-token context Antigravity enforces. Nothing else changes. |
 | CLI | Google's `agy`, 1.5.3 or later, on the `PATH` of whatever starts OMP |
 | Model names | `antigravity-acp-provider/<model>`. Not the built-in `antigravity-cli/*`. |
 | Used by | `review` and `review_claude` prefer Helium xhigh, and the Paseo `review` profile pins it. The `second-opinion` profile pins Carbon. Ordinary work can use fallback chains; reviews cannot silently substitute another model. |
@@ -34,12 +34,12 @@ Helium at xhigh handles independent reviews, Neon and Hydrogen are fallbacks and
 
    ```json
    {
-     "dependencies": { "omp-antigravity-acp-provider": "0.4.4" },
-     "patchedDependencies": { "omp-antigravity-acp-provider@0.4.4": "patches/omp-antigravity-acp-provider@0.4.4.patch" }
+     "dependencies": { "omp-antigravity-acp-provider": "0.4.5" },
+     "patchedDependencies": { "omp-antigravity-acp-provider@0.4.5": "patches/omp-antigravity-acp-provider@0.4.5.patch" }
    }
    ```
 
-   It refuses a different patch already registered for the extension, at this or another version. It also merges these keys into `~/.omp/agent/antigravity-acp-provider/config.json`, keeping unrelated state:
+   An upgrade drops the registration of the harness patch for 0.4.4 and leaves its unused file in place. It refuses a different patch already registered for the extension, at this or another version. It also merges these keys into `~/.omp/agent/antigravity-acp-provider/config.json`, keeping unrelated state:
 
    ```json
    { "runtimeSource": "cli", "permissions": "follow", "nativeTools": "disabled" }
@@ -51,7 +51,7 @@ Helium at xhigh handles independent reviews, Neon and Hydrogen are fallbacks and
    bun install --cwd "$HOME/.omp/plugins" --ignore-scripts --omit=peer
    ```
 
-   `bun scripts/install.mjs --audit` then checks that the installed extension is 0.4.4 and carries the patch.
+   `bun scripts/install.mjs --audit` then checks that the installed extension is 0.4.5 and carries the patch.
 
 4. **Log in.** This interactive step belongs to the account owner. See the extension's instructions for login on your platform.
 
@@ -66,7 +66,7 @@ Helium at xhigh handles independent reviews, Neon and Hydrogen are fallbacks and
 
 ### Isolated Paseo review
 
-The [review launcher](../omp/paseo-review.mjs) uses Bun to run OMP with the review overlay. It hashes the extension's `extension` tree and compares it with `adapterPin`: the 0.4.4 registry tarball with the harness patch applied. It then reads effective tool policy including the older `omp-tools.json` defaults. An unpatched or otherwise changed adapter, native tools or automatic adapter permissions block review startup; the error names the `bun install` command above. Without the adapter, an explicit Gemini review is refused; an Opus plan check does not require it.
+The [review launcher](../omp/paseo-review.mjs) uses Bun to run OMP with the review overlay. It hashes the extension's `extension` tree and compares it with `adapterPin`: the 0.4.5 registry tarball with the harness patch applied. It then reads effective tool policy including the older `omp-tools.json` defaults. An unpatched or otherwise changed adapter, native tools or automatic adapter permissions block review startup; the error names the `bun install` command above. Without the adapter, an explicit Gemini review is refused; an Opus plan check does not require it.
 
 Use the default OMP home for this workflow. Leave native tools disabled throughout a session. The launcher checks startup, not a later human change to the adapter's settings.
 
@@ -76,4 +76,4 @@ Use the default OMP home for this workflow. Leave native tools disabled througho
 - Tool availability depends on the bridge. If the lead lacks `create_agent`, it cannot start a watched Paseo worker.
 - Keep Gemini out of the automatic Advisor role. Automatic final-answer review is disabled.
 
-The pin was computed from the 0.4.4 registry tarball with the patch applied, and matched the tree that `bun install` produced from the installer's registration in a scratch home. The test suite uses no account. A valid fingerprint is not evidence of a successful login, a live Gemini reply or available quota.
+The pin was computed from the 0.4.5 registry tarball with the patch applied, and matched the tree that `bun install` produced from the installer's registration in a scratch home. The test suite uses no account. A valid fingerprint is not evidence of a successful login, a live Gemini reply or available quota.

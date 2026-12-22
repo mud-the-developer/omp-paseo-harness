@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Installs the harness into a home directory. Prints a plan and writes nothing
 // unless --apply is given. Every file it changes is backed up first.
+import { createHash } from "node:crypto";
 import { chmod, copyFile, lstat, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -21,6 +22,8 @@ const ACP = "omp-antigravity-acp-provider";
 const ACP_VERSION = (await Bun.file(join(repo, "omp/plugins/package.json")).json()).dependencies[ACP];
 const PATCH_KEY = `${ACP}@${ACP_VERSION}`;
 const PATCH_REF = `patches/${PATCH_KEY}.patch`;
+// Harness patches for earlier adapter versions, by the SHA-256 of the published file.
+const RETIRED_PATCHES = { "0.4.4": "3c94b87df91d27099d828f8b52c488cb5f7571e8d99f4dd73d7ae4c87fca8bb2" };
 // The line the harness patch adds to the adapter's model table.
 const HELIUM_LIMITS = `"gemini-helium": { contextWindow: 512_000, maxTokens: 65_536 }`;
 
@@ -531,6 +534,20 @@ function checkPluginManifest(before, target) {
   }
 }
 
+// Drop the registration of an earlier harness patch. The file it names must be the published one: another patch
+// under the same name, or a missing file, stays registered and is refused by checkPluginManifest.
+async function withoutRetiredPatches(before, target) {
+  if (!isMapping(before.patchedDependencies)) return before;
+  const patchedDependencies = { ...before.patchedDependencies };
+  for (const [version, sha256] of Object.entries(RETIRED_PATCHES)) {
+    const key = `${ACP}@${version}`;
+    if (patchedDependencies[key] !== `patches/${key}.patch`) continue;
+    const patch = await readExisting(join(dirname(target), "patches", `${key}.patch`));
+    if (patch && createHash("sha256").update(patch.text).digest("hex") === sha256) delete patchedDependencies[key];
+  }
+  return { ...before, patchedDependencies };
+}
+
 async function planFile(file, home, state) {
   const target = join(home, ...file.target.split("/"));
   if (file.folder) await checkOwnedFolders(home, file.folder, file.target);
@@ -568,8 +585,9 @@ async function planFile(file, home, state) {
     } else if (file.target === PASEO_CONFIG && features.includes("paseo-profiles")) {
       merged = configurePaseo(before, managed, state.config ?? await installedPolicy(home, features), home, features);
     } else {
-      if (file.target === PLUGINS && before) checkPluginManifest(before, target);
-      merged = merge(before, managed);
+      const current = file.target === PLUGINS && before ? await withoutRetiredPatches(before, target) : before;
+      if (file.target === PLUGINS && before) checkPluginManifest(current, target);
+      merged = merge(current, managed);
     }
     // Preserve comments for a new file only when no feature, subscription or launch setting was rendered.
     content = !before && Bun.deepEquals(merged, parse(source, file.source), true) ? source : serialize(merged, file.target);

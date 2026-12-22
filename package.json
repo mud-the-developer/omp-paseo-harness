@@ -13,16 +13,16 @@
     "supported": {
       "omp": { "min": "19.8.8", "max": "19.8.8", "install": "bun install -g @oh-my-pi/pi-coding-agent@19.8.8" },
       "paseo": { "min": "0.22.1", "max": "0.22.1", "install": "npm install -g @getpaseo/cli@0.22.1" },
-      "omp-antigravity-acp-provider": { "min": "0.4.4", "max": "0.4.4", "install": "bun install --cwd \"$HOME/.omp/plugins\" --ignore-scripts --omit=peer" }
+      "omp-antigravity-acp-provider": { "min": "0.4.5", "max": "0.4.5", "install": "bun install --cwd \"$HOME/.omp/plugins\" --ignore-scripts --omit=peer" }
     }
   },
   "devDependencies": {
     "@oh-my-pi/pi-coding-agent": "19.8.8",
     "@types/bun": "1.4.5",
-    "omp-antigravity-acp-provider": "0.4.4",
+    "omp-antigravity-acp-provider": "0.4.5",
     "typescript": "5.9.3"
   },
   "patchedDependencies": {
-    "omp-antigravity-acp-provider@0.4.4": "omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch"
+    "omp-antigravity-acp-provider@0.4.5": "omp/plugins/patches/omp-antigravity-acp-provider@0.4.5.patch"
   }
 }

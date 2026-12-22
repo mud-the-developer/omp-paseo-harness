@@ -1,8 +1,8 @@
 {
   "dependencies": {
-    "omp-antigravity-acp-provider": "0.4.4"
+    "omp-antigravity-acp-provider": "0.4.5"
   },
   "patchedDependencies": {
-    "omp-antigravity-acp-provider@0.4.4": "patches/omp-antigravity-acp-provider@0.4.4.patch"
+    "omp-antigravity-acp-provider@0.4.5": "patches/omp-antigravity-acp-provider@0.4.5.patch"
   }
 }

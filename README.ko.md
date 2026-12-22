@@ -75,7 +75,7 @@ bun scripts/install.mjs --without paseo-skills,ai-memory-off --apply
 
 ## 설치
 
-대상은 Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8이며 Paseo 0.22.1과 `omp-antigravity-acp-provider` 0.4.4는 선택이다. 지원 범위는 [`package.json`](package.json)의 `harness.supported`에 있다. 설치기는 쓰기 전에 범위 밖 버전을 알리고, OMP나 설치된 Paseo가 범위 밖이면 `--apply`를 거부한다. 사용할 구독은 OMP에서 로그인한다. Helium, Neon, Carbon을 쓰려면 [Gemini 확장](docs/gemini-acp.md)이 필요하다. 검토 실행기는 설치에 쓴 Bun을 사용하고, 데몬의 `PATH`에서 `omp`를 찾을 수 있어야 한다.
+대상은 Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8이며 Paseo 0.22.1과 `omp-antigravity-acp-provider` 0.4.5는 선택이다. 지원 범위는 [`package.json`](package.json)의 `harness.supported`에 있다. 설치기는 쓰기 전에 범위 밖 버전을 알리고, OMP나 설치된 Paseo가 범위 밖이면 `--apply`를 거부한다. 사용할 구독은 OMP에서 로그인한다. Helium, Neon, Carbon을 쓰려면 [Gemini 확장](docs/gemini-acp.md)이 필요하다. 검토 실행기는 설치에 쓴 Bun을 사용하고, 데몬의 `PATH`에서 `omp`를 찾을 수 있어야 한다.
 
 **로그인 후 Astra를 사용할 수 있는지 확인한다.** `omp models refresh`로 목록을 갱신한 뒤 `omp models find gpt-6.3-astra`로 찾는다. Codex 모델이 보이지 않으면 아래 미리 보기와 적용 명령에 `--gpt off`를 붙인다. Claude에 로그인하지 않으면 OMP가 Opus 대신 사용 가능한 다른 모델을 선택할 수 있다.
 
@@ -123,7 +123,7 @@ paseo plugin install https://github.com/mud-the-developer/paseo-omp-usage.git --
 | `~/.omp/agent/mcp.json` | `mcpServers` 아래에 이미 있는 `ai-memory` 항목에만 `enabled: false`를 넣고, 다른 키는 그대로 옮긴다. 파일이나 항목이 없거나 이미 꺼져 있으면 아무것도 쓰지 않는다. |
 | `~/.omp/agent/extensions/`, `agents/`, `review.yml`, `paseo-review.mjs` | 배포하는 확장과 검토자 정의 네 개, 검토용 설정과 실행기만 교체한다. |
 | `~/.omp/agent/antigravity-acp-provider/config.json` | `gemini`만: `runtimeSource: cli`, `permissions: follow`, `nativeTools: disabled`를 병합하고 다른 키는 둔다. |
-| `~/.omp/plugins/package.json`, `~/.omp/plugins/patches/` | `gemini`만: 패치를 먼저 복사하고 `omp-antigravity-acp-provider` 0.4.4 의존성과 `patchedDependencies` 항목을 더한다. 다른 키와 의존성은 그대로 둔다. 이 확장에 다른 패치가 등록돼 있으면 거부한다. 설치기는 `bun install`을 실행하지 않는다. |
+| `~/.omp/plugins/package.json`, `~/.omp/plugins/patches/` | `gemini`만: 패치를 먼저 복사하고 `omp-antigravity-acp-provider` 0.4.5 의존성과 `patchedDependencies` 항목을 더한다. 다른 키와 의존성은 그대로 둔다. 0.4.4용 하네스 패치 등록은 뺀다. 이 확장에 다른 패치가 등록돼 있으면 거부한다. 설치기는 `bun install`을 실행하지 않는다. |
 | `~/.omp/agent/omp-paseo-harness.json` | 고른 기능. 다음 실행이 다시 쓴다. |
 | `~/.agents/model-harness.json`, `~/.agents/skills/omp-paseo-workbench/` | 교체한다. |
 | `~/.omp/agent/AGENTS.md` | `<!-- BEGIN omp-paseo-harness -->`와 `<!-- END … -->` 사이의 블록을 더하고, 다음 실행부터는 그 블록만 바꾼다. 블록 밖은 한 바이트도 바꾸지 않는다. 두 표시 줄은 예약되어 있어서, 다른 곳에 표시가 나오는 파일은 거부한다. |
@@ -164,7 +164,7 @@ Gemini를 쓰지 않으면 `--without gemini`로 설치한다. Claude 작성분�
 
 OMP 19.4.3, Paseo 0.19.1로 다시 확인한 것: 설치기를 임시 홈에 적용하고 그 설정으로 0.19.1 데몬을 띄우자 `omp` 공급자가 사용 가능으로 잡혔고 Fable 5.2의 기본 thinking은 `medium`이었다. 사용량 플러그인도 그 데몬에서 불러와졌다. 커뮤니티 플러그인과 Gemini 경로를 다시 확인한 결과는 [docs/paseo.md](docs/paseo.md#community-plugins-next-to-this-setup)와 [docs/gemini-acp.md](docs/gemini-acp.md)에 있다.
 
-이 버전은 OMP 19.8.8, Paseo 0.22.1, Bun 1.4.4로 로그인 없는 임시 홈에서 확인했다. 각 기능을 필요한 기능과 함께 따로, 전체를, `--without gemini`를 적용하고 검사해 모두 통과했다. Gemini 경로는 `bun install` 뒤에 검사했다. 이전 공개 버전으로 설치한 홈을 업데이트하고 검사하는 일은 자동 테스트로 했으며 직접 넣은 키는 남았다. `bun install`로 설치한 확장은 실행기의 고정값과 해시가 같았다. 같은 확장을 OMP 19.8.6에서 확인했을 때 Helium 한도는 512,000 토큰이었고, 실행기는 Helium xhigh 검토를 받아들이고 패치 없는 0.4.4는 거부했다. 이 버전으로 하지 않은 것: 그 실행기 확인, 그 설정으로 Paseo 데몬을 띄우는 것(따라서 공급자 검사)과 Helium의 실제 응답.
+이 버전은 OMP 19.8.8, Paseo 0.22.1, Bun 1.4.4로 로그인 없는 임시 홈에서 확인했다. 각 기능을 필요한 기능과 함께 따로, 전체를, `--without gemini`를 적용하고 검사해 모두 통과했다. Gemini 경로는 `bun install` 뒤에 검사했다. 이전 공개 버전으로 설치한 홈을 업데이트하고 검사하는 일은 자동 테스트로 했으며 직접 넣은 키는 남았다. `bun install`로 설치한 확장은 실행기의 고정값과 해시가 같았다. OMP 19.8.6에서 패치한 0.4.4를 확인했을 때 Helium 한도는 512,000 토큰이었고, 실행기는 Helium xhigh 검토를 받아들이고 패치 없는 0.4.4는 거부했다. 이 버전으로 하지 않은 것: 그 실행기 확인, 그 설정으로 Paseo 데몬을 띄우는 것(따라서 공급자 검사)과 Helium의 실제 응답.
 
 확인하지 않았다.
 
@@ -182,6 +182,6 @@ OMP 19.4.3, Paseo 0.19.1로 다시 확인한 것: 설치기를 임시 홈에 적
 
 ## 출처와 라이선스
 
-MIT이며 [LICENSE](LICENSE)에 있다. [ACP 패치](omp/plugins/patches/omp-antigravity-acp-provider@0.4.4.patch)는 MIT인 [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider)의 파일 두 개를 고친다. 그 라이선스는 [`third-party/`](third-party/LICENSE.antigravity-acp-provider.txt)에 있다.
+MIT이며 [LICENSE](LICENSE)에 있다. [ACP 패치](omp/plugins/patches/omp-antigravity-acp-provider@0.4.5.patch)는 MIT인 [`omp-antigravity-acp-provider`](https://github.com/SenCha930511/omp-antigravity-acp-provider)의 파일 두 개를 고친다. 그 라이선스는 [`third-party/`](third-party/LICENSE.antigravity-acp-provider.txt)에 있다.
 
 이 저장소는 OMP, Paseo, Anthropic, OpenAI, Google과 관계가 없다.
