@@ -3,7 +3,7 @@
 [![test](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml/badge.svg)](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Claude Opus 5.6 leads, GPT-6.3 Astra builds, and Gemini Helium gets the first independent review.** You can start on another model, turn off Codex or leave Gemini out without editing two sets of configuration files.
+**Claude Opus 5.6 leads and builds, GPT-6.3 Astra is the first fallback, and Gemini Helium gets the first independent review.** You can start on another model, turn off Codex or leave Gemini out without editing two sets of configuration files.
 
 This is a portable setup for [Oh My Pi (OMP)](https://omp.sh) and [Paseo](https://github.com/getpaseo/paseo). It installs routing rules and an optional Paseo configuration, not models or logins. The only runtime patch it ships is the optional model-limit patch for the Gemini adapter.
 
@@ -12,9 +12,9 @@ This is a portable setup for [Oh My Pi (OMP)](https://omp.sh) and [Paseo](https:
 | Task | OMP role | Paseo profile | First choice |
 | --- | --- | --- | --- |
 | Lead and plan | `default`, `plan` | `plan` | Opus 5.6 medium |
-| Hard reasoning | `slow` | — | Astra xhigh |
-| Implementation | `task` | `build` | Astra medium |
-| Short lookups | `smol` | `quick` | Astra low |
+| Hard reasoning | `slow` | — | Opus 5.6 xhigh |
+| Implementation | `task` | `build` | Opus 5.6 medium |
+| Short lookups | `smol` | `quick` | Haiku 5.5 low |
 | Plan check | `plan-review` agent | `plan-review` or `review` | Opus for GPT/Gemini plans, Helium xhigh for Claude |
 | Independent diff review | `reviewer` or `reviewer-claude` | `review` | Helium xhigh for GPT/Claude authors; use a non-Gemini pin for Gemini |
 | Optional decision check | `decision-check` agent | `second-opinion` | Carbon high, once for a qualifying decision |
@@ -63,6 +63,7 @@ bun scripts/install.mjs --without paseo-skills,ai-memory-off --apply
 Read this before `--apply`. The install changes how your agents behave, not only which files exist.
 
 - **Opus 5.6 medium becomes the default.** An explicit model choice still wins. The installer does not check your logins.
+- **Most work draws on the Claude quota.** Astra takes over when Claude fails or reaches the reserve, or when you pick it. To spend more of a ChatGPT subscription, put Astra first in `slow`, `task`, `smol` and `prewalk` ([how](docs/routing.md#adapting-to-your-subscriptions)).
 - **The automatic Advisor is off.** Carbon is not a substitute for review or for spent quota. It shares Gemini capacity with Helium and Neon.
 - **Reviews run on Gemini Helium at xhigh.** Google recommends Helium as an executor and Neon or Carbon for review; the harness uses Helium xhigh because it spends less of the Antigravity quota than Neon high. To review on Neon instead, change `review` and `review_claude` in `omp/config.yml` and the Paseo check in the installer together. Without the `gemini` feature, Claude-authored diffs go to Astra and GPT-authored diffs to Opus. OMP 19.8 caps a subagent at its parent's effort, so the workbench raises a `medium` lead to the reviewer's level just before a native review and restores it afterwards ([routing](docs/routing.md)).
 - **Your agents get an approval policy.** The instruction block lets an agent go ahead with commits, local installs and config edits that the request covers, and delegate without asking. It requires your approval for destructive actions, for exposing, copying or committing credentials, for API or compute charges outside a subscription, and for publishing outside the machine such as a push or a deploy. Read [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md), and edit it first if your own rules differ.
@@ -140,7 +141,7 @@ bun scripts/install.mjs --gpt off --apply   # remove managed Codex routes and me
 bun scripts/install.mjs --gpt on --apply    # restore them when subscribed again
 ```
 
-With Codex off, Opus takes implementation and Haiku takes quick work. Both menus and the role lists change together. Later installs remember the choice. Neither switch touches account credentials. Do not combine `--gpt` with `--only`. Restart OMP and reload Paseo after applying.
+With Codex off, Astra disappears from both menus, the role lists and the fallback chains together. Later installs remember the choice. Neither switch touches account credentials. Do not combine `--gpt` with `--only`. Restart OMP and reload Paseo after applying.
 
 Without Gemini, install with `--without gemini`: reviews of Claude work go to Astra and of GPT work to Opus, and the Paseo `review` and `second-opinion` profiles are left out. An explicit Helium, Neon or Carbon review cannot silently run on another model. See [other subscription combinations](docs/routing.md#adapting-to-your-subscriptions).
 

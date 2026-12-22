@@ -21,10 +21,10 @@ OMP resolves a comma list at runtime. An enabled provider with credentials can s
 | Role | Candidates in order | Effort |
 | --- | --- | --- |
 | `default`, `plan` | Opus → Astra → Neon | Opus medium; Astra, Neon high |
-| `slow` | Astra → Opus → Neon | xhigh |
-| `task` | Astra → Opus → Neon | medium |
-| `smol`, `commit` | Astra → Haiku → Hydrogen | low |
-| `prewalk` | Astra → Sonnet | high |
+| `slow` | Opus → Astra → Neon | xhigh |
+| `task` | Opus → Astra → Neon | medium |
+| `smol`, `commit` | Haiku → Astra → Hydrogen | low |
+| `prewalk` | Sonnet → Astra | high |
 | `judge` | Haiku | session default |
 | `review` | Helium → Astra, for Claude-authored work | Helium xhigh; Astra high |
 | `review_claude` | Helium → Opus, for GPT-authored work | Helium xhigh; Opus high |
@@ -68,9 +68,11 @@ The trigger is 300,000 input tokens. Astra has a fixed `f300000` override. The 4
 
 **Astra missing from the model list.** A menu entry does not register a model with OMP. After signing in to Codex, run `omp models refresh` and check `omp models find gpt-6.3-astra` for the `openai-codex` provider. If it remains unavailable, use the no-Codex configuration below.
 
-**No Codex.** Preview `bun scripts/install.mjs --gpt off`, then append `--apply`. Managed GPT candidates, fallback entries, thresholds, review pins and both launch menus change together. Implementation moves to Opus, small tasks to Haiku, and prewalk to Sonnet. An ordinary install preserves the disabled provider. Use `--gpt on --apply` to reverse it. The switch does not delete logins or edit custom roles.
+**No Codex.** Preview `bun scripts/install.mjs --gpt off`, then append `--apply`. Managed GPT candidates, fallback entries, thresholds, review pins and both launch menus change together. Work already starts on Claude, so what you lose is the Astra fallback. An ordinary install preserves the disabled provider. Use `--gpt on --apply` to reverse it. The switch does not delete logins or edit custom roles.
 
-**No Claude.** Change the default, plan, judge and non-Gemini review choices to models you can run. Keep a matching catalog entry for the default and choose a reviewer who did not author the work. The installer cannot substitute for a missing independent family.
+**More ChatGPT, less Claude.** Move the Astra entry to the front of `slow`, `task`, `smol` and `prewalk` in `omp/config.yml`, then set the `task` chain to Opus → Neon and the `smol` chain to Haiku → Hydrogen. The installer gives the Paseo `build` and `quick` profiles the new first candidates.
+
+**No Claude.** Change the default, plan, slow, task, smol, prewalk, judge and non-Gemini review choices to models you can run. Keep a matching catalog entry for the default and choose a reviewer who did not author the work. The installer cannot substitute for a missing independent family.
 
 **No Gemini.** Install with `--without gemini`. The roles, chains and per-call list lose their Gemini entries, `~/.omp/plugins` is left alone, and the Paseo `review` and `second-opinion` profiles are left out or, when an earlier install wrote them unchanged, removed. Native reviews then pin Opus for GPT work and enabled Astra for Claude work; the Paseo `plan-review` profile can also check GPT work. If none is independent, report the missing review. Do not treat an unavailable adapter as permission to run the author instead.
 

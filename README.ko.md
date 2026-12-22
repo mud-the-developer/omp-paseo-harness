@@ -3,7 +3,7 @@
 [![test](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml/badge.svg)](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Claude Opus 5.6이 작업을 이끌고 GPT-6.3 Astra가 구현하며, 독립 검토는 Gemini Helium에 먼저 맡긴다.** 시작 모델을 직접 고를 수 있고, Codex를 끄거나 Gemini를 뺄 때도 두 설정을 따로 고칠 필요가 없다.
+**Claude Opus 5.6이 작업을 이끌고 구현하며, GPT-6.3 Astra는 첫 번째 예비 모델이다. 독립 검토는 Gemini Helium에 먼저 맡긴다.** 시작 모델을 직접 고를 수 있고, Codex를 끄거나 Gemini를 뺄 때도 두 설정을 따로 고칠 필요가 없다.
 
 [Oh My Pi(OMP)](https://omp.sh)와 [Paseo](https://github.com/getpaseo/paseo)에서 함께 쓰는 설정이다. 모델 선택 규칙을 설치하며, 모델이나 계정 로그인은 포함하지 않는다. 실행기 패치는 Gemini 확장의 모델 한도를 고치는 선택 패치 하나뿐이다.
 
@@ -12,9 +12,9 @@
 | 작업 | OMP 역할 | Paseo 프로필 | 첫 선택 |
 | --- | --- | --- | --- |
 | 총괄·계획 | `default`, `plan` | `plan` | Opus 5.6 medium |
-| 어려운 추론 | `slow` | — | Astra xhigh |
-| 구현 | `task` | `build` | Astra medium |
-| 짧은 조회 | `smol` | `quick` | Astra low |
+| 어려운 추론 | `slow` | — | Opus 5.6 xhigh |
+| 구현 | `task` | `build` | Opus 5.6 medium |
+| 짧은 조회 | `smol` | `quick` | Haiku 5.5 low |
 | 계획 검토 | `plan-review` 에이전트 | `plan-review` 또는 `review` | GPT·Gemini 계획은 Opus, Claude 계획은 Helium xhigh |
 | 변경 검토 | `reviewer` 또는 `reviewer-claude` | `review` | GPT·Claude 작성분은 Helium xhigh, Gemini 작성분은 다른 계열로 고정 |
 | 선택적 설계 자문 | `decision-check` 에이전트 | `second-opinion` | 조건에 맞을 때만 Carbon high 한 번 |
@@ -63,6 +63,7 @@ bun scripts/install.mjs --without paseo-skills,ai-memory-off --apply
 `--apply` 전에 읽는다. 파일만 생기는 것이 아니라 에이전트의 동작이 바뀐다.
 
 - **Opus 5.6 medium이 기본 모델이 된다.** 모델을 직접 지정하면 그 선택이 우선이다. 설치기는 로그인 상태를 조회하지 않는다.
+- **대부분의 작업이 Claude 사용량을 쓴다.** Astra는 Claude 요청이 실패하거나 남은 사용량이 예비분에 이르렀을 때, 또는 직접 골랐을 때 쓴다. ChatGPT 구독을 더 쓰려면 `slow`, `task`, `smol`, `prewalk`에서 Astra를 맨 앞에 둔다([방법](docs/routing.md#adapting-to-your-subscriptions)).
 - **자동 자문 기능인 Advisor는 꺼진다.** Carbon은 검토자나 잔여 사용량이 없는 모델을 대신하지 않는다. Helium, Neon과 같은 Gemini 사용량을 쓴다.
 - **검토는 Gemini Helium xhigh가 맡는다.** Google은 Helium을 실행 모델로, Neon이나 Carbon을 검토 모델로 권한다. 이 하네스는 Neon high보다 Antigravity 사용량을 덜 쓰도록 Helium xhigh를 고른다. Neon으로 검토하려면 `omp/config.yml`의 `review`, `review_claude`와 설치기의 Paseo 검사를 함께 바꾼다. `gemini` 기능을 빼면 Claude 작성분은 Astra가, GPT 작성분은 Opus가 검토한다. OMP 19.8부터 서브에이전트는 띄운 에이전트의 추론 단계를 넘지 못하므로, Workbench는 기본 검토를 띄우기 직전에 `medium` 리드를 검토 단계로 올리고 끝나면 되돌린다([모델 배정](docs/routing.md)).
 - **에이전트에 승인 정책이 생긴다.** 지침 블록은 요청 범위 안의 커밋, 로컬 설치, 설정 수정을 묻지 않고 진행하게 하고, 위임도 묻지 않고 하게 한다. 파괴적인 작업, 자격 증명의 노출·복사·커밋, 구독 밖에서 생기는 API·연산 비용, push나 배포 같은 외부 게시는 사용자의 승인을 받게 한다. [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md)를 읽고, 자기 규칙과 다르면 먼저 고친다.
@@ -140,7 +141,7 @@ bun scripts/install.mjs --gpt off --apply   # 관리 대상 Codex 경로와 메�
 bun scripts/install.mjs --gpt on --apply    # 다시 구독하면 복원
 ```
 
-Codex를 끄면 Opus가 구현을, Haiku가 짧은 작업을 맡는다. 두 메뉴와 역할 목록이 함께 바뀌며, 다음 설치에도 선택이 유지된다. 로그인 정보는 바꾸지 않는다. `--gpt`와 `--only`는 함께 쓰지 않는다. 적용 후 OMP를 다시 시작하고 Paseo 설정을 다시 불러온다.
+Codex를 끄면 두 메뉴, 역할 목록, 대체 순서에서 Astra가 함께 빠지며, 다음 설치에도 선택이 유지된다. 로그인 정보는 바꾸지 않는다. `--gpt`와 `--only`는 함께 쓰지 않는다. 적용 후 OMP를 다시 시작하고 Paseo 설정을 다시 불러온다.
 
 Gemini를 쓰지 않으면 `--without gemini`로 설치한다. Claude 작성분은 Astra가, GPT 작성분은 Opus가 검토하고, Paseo의 `review`, `second-opinion` 프로필은 넣지 않는다. Helium, Neon, Carbon으로 고정한 검토·자문은 다른 모델로 자동 전환하지 않는다. [구독별 설명](docs/routing.md#adapting-to-your-subscriptions)을 참고한다.
 

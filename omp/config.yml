@@ -4,13 +4,13 @@
 
 modelRoles:
   default: "anthropic/claude-opus-5-6:medium, openai-codex/gpt-6.3-astra:high, antigravity-acp-provider/gemini-4-neon:high"
-  slow: "openai-codex/gpt-6.3-astra:xhigh, anthropic/claude-opus-5-6:xhigh, antigravity-acp-provider/gemini-4-neon:xhigh"
+  slow: "anthropic/claude-opus-5-6:xhigh, openai-codex/gpt-6.3-astra:xhigh, antigravity-acp-provider/gemini-4-neon:xhigh"
   plan: "@default"
-  task: "openai-codex/gpt-6.3-astra:medium, anthropic/claude-opus-5-6:medium, antigravity-acp-provider/gemini-4-neon:medium"
-  smol: "openai-codex/gpt-6.3-astra:low, anthropic/claude-haiku-5-5:low, antigravity-acp-provider/gemini-4-hydrogen:low"
+  task: "anthropic/claude-opus-5-6:medium, openai-codex/gpt-6.3-astra:medium, antigravity-acp-provider/gemini-4-neon:medium"
+  smol: "anthropic/claude-haiku-5-5:low, openai-codex/gpt-6.3-astra:low, antigravity-acp-provider/gemini-4-hydrogen:low"
   review: "antigravity-acp-provider/gemini-helium:xhigh, openai-codex/gpt-6.3-astra:high"
   review_claude: "antigravity-acp-provider/gemini-helium:xhigh, anthropic/claude-opus-5-6:high"
-  prewalk: "openai-codex/gpt-6.3-astra:high, anthropic/claude-sonnet-5-6:high"
+  prewalk: "anthropic/claude-sonnet-5-6:high, openai-codex/gpt-6.3-astra:high"
   commit: "@smol"
   judge: anthropic/claude-haiku-5-5
   advisor: "openai-codex/gpt-6.3-astra:high, anthropic/claude-opus-5-6:high"
@@ -52,10 +52,10 @@ retry:
       - openai-codex/gpt-6.3-astra
       - antigravity-acp-provider/gemini-4-neon
     task:
-      - anthropic/claude-opus-5-6
+      - openai-codex/gpt-6.3-astra
       - antigravity-acp-provider/gemini-4-neon
     smol:
-      - anthropic/claude-haiku-5-5
+      - openai-codex/gpt-6.3-astra
       - antigravity-acp-provider/gemini-4-hydrogen
     judge:
       - "@smol"

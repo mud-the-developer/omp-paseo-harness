@@ -27,14 +27,14 @@ Paseo writes this file itself, so the installer merges into it and does not repl
 | --- | --- | --- | --- |
 | `plan` | Opus 5.6 | medium | Coordination via `omp-lead` |
 | `plan-review` | Opus 5.6 | high | Read-only design check for GPT or Gemini plans; review for Claude plans |
-| `build` | Astra 6.3 | medium | Bounded implementation |
+| `build` | Opus 5.6 | medium | Bounded implementation |
 | `review` | Gemini Helium | xhigh | Claude plans and GPT or Claude diffs, including quick checks on request |
 | `second-opinion` | Gemini 4 Carbon | high | One qualifying decision, never routine review or fallback |
-| `quick` | Astra 6.3 | low | Lookups, summaries and mechanical tasks |
+| `quick` | Haiku 5.5 | low | Lookups, summaries and mechanical tasks |
 
 - **Without the Gemini route** (`--without gemini`) the installer leaves out `review` and `second-opinion`, because no other single model is independent of both GPT and Claude authors, and removes the exact ones an earlier install wrote. Reviews then run natively: Astra for Claude-authored work, Opus for GPT-authored work. The notes of `plan` and `plan-review` say so. Your own profiles stay.
 - **Paseo does not apply a profile by itself.** A profile is a named bundle an agent reads with `list_profiles`. When the user requests a Paseo agent or a handoff, the lead uses the profile the user names or chooses one by its `notes`. Automatic delegation does not use these profiles.
-- **Profiles are concrete at launch.** The installer resolves OMP roles; it does not ask which accounts are logged in. With `--gpt off`, `build` uses Opus and `quick` uses Haiku. `plan-review`, `review` and `second-opinion` use `omp-review`. Check `runtimeInfo.model` rather than assuming the label is proof of the reviewer.
+- **Profiles are concrete at launch.** The installer resolves OMP roles; it does not ask which accounts are logged in. `build` follows the first `task` candidate and `quick` the first `smol` candidate. `plan-review`, `review` and `second-opinion` use `omp-review`. Check `runtimeInfo.model` rather than assuming the label is proof of the reviewer.
 - **No profile sets a mode.** An unattended agent cannot answer a permission prompt, so the skill sets a mode only when a profile names one.
 - **Editing a profile does not change agents that already exist.**
 

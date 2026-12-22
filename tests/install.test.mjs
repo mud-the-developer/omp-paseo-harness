@@ -343,8 +343,8 @@ test("the subscription switch updates both surfaces, stays off and never enables
       expect(provider.additionalModels.filter(m => m.isDefault).map(m => m.id)).toEqual(["anthropic/claude-opus-5-6"]);
     }
     const byId = Object.fromEntries(paseo.daemon.agentProfiles.map(item => [item.id, item]));
-    expect(byId.build.model).toBe(off ? "anthropic/claude-opus-5-6" : "openai-codex/gpt-6.3-astra");
-    expect(byId.quick.model).toBe(off ? "anthropic/claude-haiku-5-5" : "openai-codex/gpt-6.3-astra");
+    expect(byId.build.model).toBe("anthropic/claude-opus-5-6");
+    expect(byId.quick.model).toBe("anthropic/claude-haiku-5-5");
     expect(byId.review).toMatchObject({ model: "antigravity-acp-provider/gemini-helium", thinkingOptionId: "xhigh" });
     if (off) expect(JSON.stringify([omp.modelRoles, omp.retry, omp.task, omp.compaction, paseo])).not.toContain("openai-codex/");
     await seedAdapter(home);
