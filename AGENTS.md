@@ -8,7 +8,7 @@ Humans start at [README.md](README.md). This file is for an agent that was asked
 
 ## Installing for a user
 
-1. **Versions.** The supported versions are in [`package.json`](package.json) under `harness.supported`: Bun 1.4.4, OMP 19.8.6, Paseo 0.22.1 (if used) and `omp-antigravity-acp-provider` 0.4.4 (Gemini route only), on Linux. The installer reads `omp --version`, `paseo --version` and the installed adapter before it writes anything. When the user asked for the install and OMP or Paseo is missing or outside that range, install the pinned version with the command the installer prints, then run the preview again. Say so before replacing an installed version, and never downgrade without saying so. `--apply` refuses while OMP or an installed Paseo is outside the range. The adapter is pinned by the installer itself (step 6), so a different adapter version only produces a warning. The isolated review launcher uses the Bun executable from installation and needs `omp` on the daemon's path.
+1. **Versions.** The supported versions are in [`package.json`](package.json) under `harness.supported`: Bun 1.4.4, OMP 19.8.8, Paseo 0.22.1 (if used) and `omp-antigravity-acp-provider` 0.4.4 (Gemini route only), on Linux. The installer reads `omp --version`, `paseo --version` and the installed adapter before it writes anything. When the user asked for the install and OMP or Paseo is missing or outside that range, install the pinned version with the command the installer prints, then run the preview again. Say so before replacing an installed version, and never downgrade without saying so. `--apply` refuses while OMP or an installed Paseo is outside the range. The adapter is pinned by the installer itself (step 6), so a different adapter version only produces a warning. The isolated review launcher uses the Bun executable from installation and needs `omp` on the daemon's path.
 2. **Subscriptions.** Find out which are logged in without printing account emails:
 
    ```sh
@@ -27,7 +27,7 @@ Humans start at [README.md](README.md). This file is for an agent that was asked
 
 7. Tell the user to restart OMP. For Paseo, run `paseo reload`.
 8. Run `bun scripts/install.mjs --audit`. It checks only the installed selection, the patched adapter for the Gemini route, and asks a running Paseo daemon whether `omp`, `omp-lead` and `omp-review` are available.
-9. Verify that `paseo provider models omp` offers Opus 5.5 medium by default. Check the actual model of a new session, not just a profile name. Do not use a paid model call just to check the configuration.
+9. Verify that `paseo provider models omp` offers Opus 5.6 medium by default. Check the actual model of a new session, not just a profile name. Do not use a paid model call just to check the configuration.
 
 To rehearse, install into a scratch directory with `--home <dir>`.
 

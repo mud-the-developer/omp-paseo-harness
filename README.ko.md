@@ -3,7 +3,7 @@
 [![test](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml/badge.svg)](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Claude Opus 5.5가 작업을 이끌고 GPT-6.3 Astra가 구현하며, 독립 검토는 Gemini Helium에 먼저 맡긴다.** 시작 모델을 직접 고를 수 있고, Codex를 끄거나 Gemini를 뺄 때도 두 설정을 따로 고칠 필요가 없다.
+**Claude Opus 5.6이 작업을 이끌고 GPT-6.3 Astra가 구현하며, 독립 검토는 Gemini Helium에 먼저 맡긴다.** 시작 모델을 직접 고를 수 있고, Codex를 끄거나 Gemini를 뺄 때도 두 설정을 따로 고칠 필요가 없다.
 
 [Oh My Pi(OMP)](https://omp.sh)와 [Paseo](https://github.com/getpaseo/paseo)에서 함께 쓰는 설정이다. 모델 선택 규칙을 설치하며, 모델이나 계정 로그인은 포함하지 않는다. 실행기 패치는 Gemini 확장의 모델 한도를 고치는 선택 패치 하나뿐이다.
 
@@ -11,7 +11,7 @@
 
 | 작업 | OMP 역할 | Paseo 프로필 | 첫 선택 |
 | --- | --- | --- | --- |
-| 총괄·계획 | `default`, `plan` | `plan` | Opus 5.5 medium |
+| 총괄·계획 | `default`, `plan` | `plan` | Opus 5.6 medium |
 | 어려운 추론 | `slow` | — | Astra xhigh |
 | 구현 | `task` | `build` | Astra medium |
 | 짧은 조회 | `smol` | `quick` | Astra low |
@@ -41,7 +41,7 @@ Paseo 사용량 목록에 Codex 로그인을 하나씩, Antigravity 쿼터를 �
 
 | 기능 | 필요한 기능 | 설치하면 달라지는 것 |
 | --- | --- | --- |
-| `roles` | — | OMP의 역할, 대체 모델 목록, 호출별 모델 목록이 [`omp/config.yml`](omp/config.yml)을 따른다. Opus 5.5 medium이 기본 모델이 되고 Advisor는 꺼진다. |
+| `roles` | — | OMP의 역할, 대체 모델 목록, 호출별 모델 목록이 [`omp/config.yml`](omp/config.yml)을 따른다. Opus 5.6 medium이 기본 모델이 되고 Advisor는 꺼진다. |
 | `review` | `roles` | OMP 검토를 작성자 계열에 따라 적합한 모델 하나로 고정한다. 읽기 전용 검토자 네 개, 검토용 설정, Paseo 검토 실행기를 설치한다. |
 | `harness-rules` | — | 모델 계열마다 짧은 규칙을 시스템 프롬프트에 붙인다. |
 | `gemini` | `roles` | 검토를 Helium xhigh에 먼저 맡기고, Neon과 Hydrogen을 대체 모델에 넣고, Carbon을 설계 자문에 쓴다. `~/.omp/plugins/package.json`에 확장과 하네스 패치를 등록하고, OMP를 닫은 상태에서 `bun install`은 직접 실행한다. 빼면 Gemini로 가는 경로가 없고 `~/.omp/plugins`도 건드리지 않는다. |
@@ -62,7 +62,7 @@ bun scripts/install.mjs --without paseo-skills,ai-memory-off --apply
 
 `--apply` 전에 읽는다. 파일만 생기는 것이 아니라 에이전트의 동작이 바뀐다.
 
-- **Opus 5.5 medium이 기본 모델이 된다.** 모델을 직접 지정하면 그 선택이 우선이다. 설치기는 로그인 상태를 조회하지 않는다.
+- **Opus 5.6 medium이 기본 모델이 된다.** 모델을 직접 지정하면 그 선택이 우선이다. 설치기는 로그인 상태를 조회하지 않는다.
 - **자동 자문 기능인 Advisor는 꺼진다.** Carbon은 검토자나 잔여 사용량이 없는 모델을 대신하지 않는다. Helium, Neon과 같은 Gemini 사용량을 쓴다.
 - **검토는 Gemini Helium xhigh가 맡는다.** Google은 Helium을 실행 모델로, Neon이나 Carbon을 검토 모델로 권한다. 이 하네스는 Neon high보다 Antigravity 사용량을 덜 쓰도록 Helium xhigh를 고른다. Neon으로 검토하려면 `omp/config.yml`의 `review`, `review_claude`와 설치기의 Paseo 검사를 함께 바꾼다. `gemini` 기능을 빼면 Claude 작성분은 Astra가, GPT 작성분은 Opus가 검토한다. OMP 19.8부터 서브에이전트는 띄운 에이전트의 추론 단계를 넘지 못하므로, Workbench는 기본 검토를 띄우기 직전에 `medium` 리드를 검토 단계로 올리고 끝나면 되돌린다([모델 배정](docs/routing.md)).
 - **에이전트에 승인 정책이 생긴다.** 지침 블록은 요청 범위 안의 커밋, 로컬 설치, 설정 수정을 묻지 않고 진행하게 하고, 위임도 묻지 않고 하게 한다. 파괴적인 작업, 자격 증명의 노출·복사·커밋, 구독 밖에서 생기는 API·연산 비용, push나 배포 같은 외부 게시는 사용자의 승인을 받게 한다. [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md)를 읽고, 자기 규칙과 다르면 먼저 고친다.
@@ -74,7 +74,7 @@ bun scripts/install.mjs --without paseo-skills,ai-memory-off --apply
 
 ## 설치
 
-대상은 Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.6이며 Paseo 0.22.1과 `omp-antigravity-acp-provider` 0.4.4는 선택이다. 지원 범위는 [`package.json`](package.json)의 `harness.supported`에 있다. 설치기는 쓰기 전에 범위 밖 버전을 알리고, OMP나 설치된 Paseo가 범위 밖이면 `--apply`를 거부한다. 사용할 구독은 OMP에서 로그인한다. Helium, Neon, Carbon을 쓰려면 [Gemini 확장](docs/gemini-acp.md)이 필요하다. 검토 실행기는 설치에 쓴 Bun을 사용하고, 데몬의 `PATH`에서 `omp`를 찾을 수 있어야 한다.
+대상은 Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8이며 Paseo 0.22.1과 `omp-antigravity-acp-provider` 0.4.4는 선택이다. 지원 범위는 [`package.json`](package.json)의 `harness.supported`에 있다. 설치기는 쓰기 전에 범위 밖 버전을 알리고, OMP나 설치된 Paseo가 범위 밖이면 `--apply`를 거부한다. 사용할 구독은 OMP에서 로그인한다. Helium, Neon, Carbon을 쓰려면 [Gemini 확장](docs/gemini-acp.md)이 필요하다. 검토 실행기는 설치에 쓴 Bun을 사용하고, 데몬의 `PATH`에서 `omp`를 찾을 수 있어야 한다.
 
 **로그인 후 Astra를 사용할 수 있는지 확인한다.** `omp models refresh`로 목록을 갱신한 뒤 `omp models find gpt-6.3-astra`로 찾는다. Codex 모델이 보이지 않으면 아래 미리 보기와 적용 명령에 `--gpt off`를 붙인다. Claude에 로그인하지 않으면 OMP가 Opus 대신 사용 가능한 다른 모델을 선택할 수 있다.
 
@@ -163,7 +163,7 @@ Gemini를 쓰지 않으면 `--without gemini`로 설치한다. Claude 작성분�
 
 OMP 19.4.3, Paseo 0.19.1로 다시 확인한 것: 설치기를 임시 홈에 적용하고 그 설정으로 0.19.1 데몬을 띄우자 `omp` 공급자가 사용 가능으로 잡혔고 Fable 5.2의 기본 thinking은 `medium`이었다. 사용량 플러그인도 그 데몬에서 불러와졌다. 커뮤니티 플러그인과 Gemini 경로를 다시 확인한 결과는 [docs/paseo.md](docs/paseo.md#community-plugins-next-to-this-setup)와 [docs/gemini-acp.md](docs/gemini-acp.md)에 있다.
 
-이 버전은 OMP 19.8.6, Paseo 0.22.1, Bun 1.4.4로 로그인 없는 임시 홈에서 확인했다. 각 기능을 필요한 기능과 함께 따로, 전체를, `--without gemini`를 적용하고 검사해 모두 통과했다. Gemini 경로는 `bun install` 뒤에 검사했다. 이전 공개 버전으로 설치한 홈을 업데이트하고 검사했으며 직접 넣은 키는 남았다. 등록된 확장을 `bun install`로 설치한 결과는 실행기의 고정값과 같은 해시였고 Helium 한도는 512,000 토큰이었다. 실행기는 그 상태에서 Helium xhigh 검토를 받아들이고 패치 없는 0.4.4는 거부했다. 이 버전으로 하지 않은 것: 그 설정으로 Paseo 데몬을 띄우는 것(따라서 공급자 검사)과 Helium의 실제 응답.
+이 버전은 OMP 19.8.8, Paseo 0.22.1, Bun 1.4.4로 로그인 없는 임시 홈에서 확인했다. 각 기능을 필요한 기능과 함께 따로, 전체를, `--without gemini`를 적용하고 검사해 모두 통과했다. Gemini 경로는 `bun install` 뒤에 검사했다. 이전 공개 버전으로 설치한 홈을 업데이트하고 검사하는 일은 자동 테스트로 했으며 직접 넣은 키는 남았다. `bun install`로 설치한 확장은 실행기의 고정값과 해시가 같았다. 같은 확장을 OMP 19.8.6에서 확인했을 때 Helium 한도는 512,000 토큰이었고, 실행기는 Helium xhigh 검토를 받아들이고 패치 없는 0.4.4는 거부했다. 이 버전으로 하지 않은 것: 그 실행기 확인, 그 설정으로 Paseo 데몬을 띄우는 것(따라서 공급자 검사)과 Helium의 실제 응답.
 
 확인하지 않았다.
 

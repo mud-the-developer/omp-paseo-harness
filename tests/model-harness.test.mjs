@@ -40,7 +40,7 @@ test("the rules file is well formed", () => {
 test("a matching model gets its family's heading and rules, and nothing else", async () => {
   const base = ["base"];
   expect(await run(base, "openai-codex", "gpt-6.3-astra")).toEqual({ systemPrompt: ["base", blockOf("codex-astra")] });
-  for (const id of ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]) {
+  for (const id of ["claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]) {
     expect(await run(base, "anthropic", id), id).toEqual({ systemPrompt: ["base", blockOf("claude")] });
   }
   for (const id of ["gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-helium"]) {

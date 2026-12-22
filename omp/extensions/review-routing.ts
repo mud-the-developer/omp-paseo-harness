@@ -10,7 +10,7 @@ type Review = "reviewer" | "reviewer-claude" | "plan-review" | "decision-check";
 type Policy = { modelRoles: Record<string, string>; disabledProviders?: string[]; retry: { usageReservePct: number } };
 
 const astra = "openai-codex/gpt-6.3-astra:high";
-const opus = "anthropic/claude-opus-5-5:high";
+const opus = "anthropic/claude-opus-5-6:high";
 const helium = "antigravity-acp-provider/gemini-helium:xhigh";
 const carbonModel = "antigravity-acp-provider/gemini-4-carbon";
 const carbon = `${carbonModel}:high`;

@@ -8,7 +8,7 @@ The [OMP configuration](../omp/config.yml) is the source for ordinary roles, thi
 
 | Subscription | Provider | Models |
 | --- | --- | --- |
-| Claude | `anthropic` | Opus 5.5, Sonnet 5.5, Haiku 5.5; a fallback chain also covers manual Fable sessions |
+| Claude | `anthropic` | Opus 5.6, Sonnet 5.6, Haiku 5.5; a fallback chain also covers manual Fable sessions |
 | ChatGPT | `openai-codex` | GPT-6.3 Astra |
 | Google Antigravity | `antigravity-acp-provider` | Gemini Helium, Gemini 4 Neon, Hydrogen and optional Carbon |
 
@@ -31,7 +31,7 @@ OMP resolves a comma list at runtime. An enabled provider with credentials can s
 
 The Gemini candidates belong to the installer's `gemini` feature. With `--without gemini`, every `antigravity-acp-provider` entry is dropped from the roles, chains, thresholds and per-call model list, so `review` is Astra and `review_claude` is Opus. Helium is the harness's review choice because it spends less of the Antigravity quota than Neon high; Google itself describes Neon and Carbon as its review models (see [the Gemini route](gemini-acp.md#before-you-start)).
 
-The lead starts at `medium`, where Anthropic's [Opus 5.5 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5#calibrate-effort) says to start. A small check ran four read-only tasks (source analysis, plan review, patch review, implementation plan) twice at each level. `medium` and `high` both met all 15 rubric items in both runs, and the median run took 41 s at `medium` and 65 s at `high`. Both levels got full marks, so the check does not show they are equal on harder work. Review pins stay at `high`, except Helium at `xhigh`.
+The lead starts at `medium`, where Anthropic's [Opus 5.6 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6#calibrate-effort) says to start. The guide also says a level does not produce the same amount of thinking as on Opus 5.5. The small check below used Opus 5.5 and has not been repeated on 5.6. It ran four read-only tasks (source analysis, plan review, patch review, implementation plan) twice at each level. `medium` and `high` both met all 15 rubric items in both runs, and the median run took 41 s at `medium` and 65 s at `high`. Both levels got full marks, so the check does not show they are equal on harder work. Review pins stay at `high`, except Helium at `xhigh`.
 
 Since OMP 19.8, a subagent never thinks harder than the agent that spawned it: a `medium` lead turns a Helium `xhigh` review into `medium`. The [workbench](../omp/skills/omp-paseo-workbench/SKILL.md) therefore raises the lead's own effort (`agent://<id>/effort`) to the reviewer's level just before dispatch and restores it afterwards. Checked on 2026-12-21: from a `medium` lead the review ran at `medium`; after raising the lead to `xhigh` it ran at `xhigh`. Paseo's `review` profile starts a separate session, so it keeps `xhigh` without this step.
 

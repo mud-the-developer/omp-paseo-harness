@@ -10,7 +10,7 @@ import { basename, dirname, isAbsolute, join } from "node:path";
 export const adapterPin = "5425cb91779da39b4da3c68b7aab0155ca225ff7b3f1c17c434a4db0aa73acf5";
 export const reviewFiles = {
   ".omp/agent/review.yml": "1440ad4cd3a56b8946ab708b404dfc2309ae184e082d07fd341141cfe0e279ba",
-  ".omp/agent/extensions/review-routing.ts": "20a35609335c2604490c3dcc699e39a8fb79fb9ce6ce24da0ce68e2492c28285",
+  ".omp/agent/extensions/review-routing.ts": "845da1d4c67e24e79452cb2e8dcc7d7f4e3457a816b1a2bd7fd4bf91eff8435d",
   ".omp/agent/extensions/model-harness.ts": "854bc69b94fc6aaa2689dd500a56e57f9c1335211b63da16c408b285a0125e28",
 };
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");

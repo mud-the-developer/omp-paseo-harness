@@ -15,7 +15,7 @@
         "id": "plan-review",
         "name": "Plan review · Opus",
         "provider": "omp-review",
-        "model": "anthropic/claude-opus-5-5",
+        "model": "anthropic/claude-opus-5-6",
         "thinkingOptionId": "high",
         "notes": "Read-only design check for GPT or Gemini plans. Use review for Claude."
       },
@@ -57,8 +57,8 @@
         "enabled": true,
         "additionalModels": [
           {
-            "id": "anthropic/claude-opus-5-5",
-            "label": "Claude Opus 5.5",
+            "id": "anthropic/claude-opus-5-6",
+            "label": "Claude Opus 5.6",
             "thinkingOptions": [
               { "id": "auto", "label": "Auto" },
               { "id": "low", "label": "Low" },

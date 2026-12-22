@@ -3,7 +3,7 @@
 [![test](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml/badge.svg)](https://github.com/mud-the-developer/omp-paseo-harness/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Claude Opus 5.5 leads, GPT-6.3 Astra builds, and Gemini Helium gets the first independent review.** You can start on another model, turn off Codex or leave Gemini out without editing two sets of configuration files.
+**Claude Opus 5.6 leads, GPT-6.3 Astra builds, and Gemini Helium gets the first independent review.** You can start on another model, turn off Codex or leave Gemini out without editing two sets of configuration files.
 
 This is a portable setup for [Oh My Pi (OMP)](https://omp.sh) and [Paseo](https://github.com/getpaseo/paseo). It installs routing rules and an optional Paseo configuration, not models or logins. The only runtime patch it ships is the optional model-limit patch for the Gemini adapter.
 
@@ -11,7 +11,7 @@ This is a portable setup for [Oh My Pi (OMP)](https://omp.sh) and [Paseo](https:
 
 | Task | OMP role | Paseo profile | First choice |
 | --- | --- | --- | --- |
-| Lead and plan | `default`, `plan` | `plan` | Opus 5.5 medium |
+| Lead and plan | `default`, `plan` | `plan` | Opus 5.6 medium |
 | Hard reasoning | `slow` | — | Astra xhigh |
 | Implementation | `task` | `build` | Astra medium |
 | Short lookups | `smol` | `quick` | Astra low |
@@ -41,7 +41,7 @@ Every feature can be left out. The installer refuses a selection that leaves out
 
 | Feature | Needs | What changes once it is installed |
 | --- | --- | --- |
-| `roles` | — | OMP's roles, fallback chains and per-call model list follow [`omp/config.yml`](omp/config.yml); Opus 5.5 medium becomes the default and the Advisor is off. |
+| `roles` | — | OMP's roles, fallback chains and per-call model list follow [`omp/config.yml`](omp/config.yml); Opus 5.6 medium becomes the default and the Advisor is off. |
 | `review` | `roles` | Native reviews pin one eligible model by author family; four read-only reviewer agents, the review overlay and the Paseo review launcher are installed. |
 | `harness-rules` | — | Each model family gets a short rule block in its system prompt. |
 | `gemini` | `roles` | Reviews go to Helium xhigh first, Neon and Hydrogen join the chains, Carbon becomes the decision check. The adapter is registered with the harness patch in `~/.omp/plugins/package.json`; you run `bun install` with OMP closed. Without it, nothing routes to Gemini and `~/.omp/plugins` is not touched. |
@@ -62,7 +62,7 @@ bun scripts/install.mjs --without paseo-skills,ai-memory-off --apply
 
 Read this before `--apply`. The install changes how your agents behave, not only which files exist.
 
-- **Opus 5.5 medium becomes the default.** An explicit model choice still wins. The installer does not check your logins.
+- **Opus 5.6 medium becomes the default.** An explicit model choice still wins. The installer does not check your logins.
 - **The automatic Advisor is off.** Carbon is not a substitute for review or for spent quota. It shares Gemini capacity with Helium and Neon.
 - **Reviews run on Gemini Helium at xhigh.** Google recommends Helium as an executor and Neon or Carbon for review; the harness uses Helium xhigh because it spends less of the Antigravity quota than Neon high. To review on Neon instead, change `review` and `review_claude` in `omp/config.yml` and the Paseo check in the installer together. Without the `gemini` feature, Claude-authored diffs go to Astra and GPT-authored diffs to Opus. OMP 19.8 caps a subagent at its parent's effort, so the workbench raises a `medium` lead to the reviewer's level just before a native review and restores it afterwards ([routing](docs/routing.md)).
 - **Your agents get an approval policy.** The instruction block lets an agent go ahead with commits, local installs and config edits that the request covers, and delegate without asking. It requires your approval for destructive actions, for exposing, copying or committing credentials, for API or compute charges outside a subscription, and for publishing outside the machine such as a push or a deploy. Read [`omp/instructions/AGENTS.md`](omp/instructions/AGENTS.md), and edit it first if your own rules differ.
@@ -74,7 +74,7 @@ Read this before `--apply`. The install changes how your agents behave, not only
 
 ## Install
 
-Target: Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.6, and optionally Paseo 0.22.1 and `omp-antigravity-acp-provider` 0.4.4. The supported range is in [`package.json`](package.json) under `harness.supported`: the installer reports a version outside it before writing anything, and `--apply` refuses while OMP or an installed Paseo is outside it. Set up the subscriptions you use in OMP. For Helium, Neon or Carbon, see the [optional Gemini adapter](docs/gemini-acp.md). The review launcher uses the installing Bun executable and requires `omp` on the daemon's `PATH`.
+Target: Linux, [Bun](https://bun.sh) 1.4.4, OMP 19.8.8, and optionally Paseo 0.22.1 and `omp-antigravity-acp-provider` 0.4.4. The supported range is in [`package.json`](package.json) under `harness.supported`: the installer reports a version outside it before writing anything, and `--apply` refuses while OMP or an installed Paseo is outside it. Set up the subscriptions you use in OMP. For Helium, Neon or Carbon, see the [optional Gemini adapter](docs/gemini-acp.md). The review launcher uses the installing Bun executable and requires `omp` on the daemon's `PATH`.
 
 **Check Astra availability after signing in.** Run `omp models refresh`, then `omp models find gpt-6.3-astra`. If the Codex model is missing, add `--gpt off` to the preview and apply commands below. Without a Claude login, OMP may select another available model instead of Opus.
 
@@ -163,7 +163,7 @@ The following observations are **historical**, not a claim about the current rou
 
 Rechecked with OMP 19.4.3 and Paseo 0.19.1: the installer was applied to a scratch home, a 0.19.1 daemon started on the result found the `omp` provider available and listed Fable 5.2 with `medium` as its default thinking level, and the usage plugin loaded in that daemon. The community plugin and Gemini rechecks are in [docs/paseo.md](docs/paseo.md#community-plugins-next-to-this-setup) and [docs/gemini-acp.md](docs/gemini-acp.md).
 
-Checked for this version with OMP 19.8.6, Paseo 0.22.1 and Bun 1.4.4 in scratch homes, without logins: every feature alone with the features it needs, the full set and `--without gemini` applied and audited clean, the Gemini route after `bun install`; an install by the previous published version was updated and audited, keeping a local key. `bun install` of the registered adapter produced a tree whose digest equals the launcher's pin, with Helium's 512,000-token limit, and the launcher accepted a Helium xhigh review there and refused the unpatched 0.4.4. Not run for this version: a Paseo daemon on the result, so the provider check, and a live Helium reply.
+Checked for this version with OMP 19.8.8, Paseo 0.22.1 and Bun 1.4.4 in scratch homes, without logins: every feature alone with the features it needs, the full set and `--without gemini` applied and audited clean, the Gemini route after `bun install`; the test suite updated and audited an install by the previous published version, keeping local keys. The audit found the adapter that `bun install` produced identical to the launcher's pin. With OMP 19.8.6, that same adapter had Helium's 512,000-token limit, and the launcher accepted a Helium xhigh review there and refused the unpatched 0.4.4. Not run for this version: that launcher check, a Paseo daemon on the result, so the provider check, and a live Helium reply.
 
 Not checked:
 

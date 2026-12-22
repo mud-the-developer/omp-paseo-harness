@@ -23,7 +23,7 @@ Independent final diff review is mandatory for staged work, including direct edi
 
 Establish actual authors and model switches, including the lead if it edited the work. For each independent native `task` review, start the item's `task` text with a line like `Authors: gpt,claude`. List only contributing families (`gpt`, `claude`, `gemini`), once each. Refresh after fixes. Never put it in shared `context`, `steps` or advice. Split the patch if all families contributed.
 
-- `plan-review`: pin `anthropic/claude-opus-5-5:high` for GPT/Gemini plans. For Claude pin `antigravity-acp-provider/gemini-helium:xhigh`; alternative `openai-codex/gpt-6.3-astra:high` only when GPT is enabled.
+- `plan-review`: pin `anthropic/claude-opus-5-6:high` for GPT/Gemini plans. For Claude pin `antigravity-acp-provider/gemini-helium:xhigh`; alternative `openai-codex/gpt-6.3-astra:high` only when GPT is enabled.
 - Diff: GPT → `reviewer-claude` (Helium then Opus); Claude → `reviewer` (Helium then enabled Astra). Only here omit `model`: the extension pins the first eligible candidate.
 - Gemini diff: pin `reviewer-claude` to Opus or `reviewer` to enabled Astra. Mixed: pin an uninvolved family (Helium for GPT+Claude) or split by author. Use exact selectors above.
 - OMP caps a subagent's effort at its parent's. Before dispatching a planner or reviewer, write your reviewer's level (`xhigh` for Helium, else `high`) to `agent://<your id>/effort` if yours is lower; restore it once the review settles. Check the reported level.

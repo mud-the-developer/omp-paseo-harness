@@ -129,7 +129,7 @@ test('independent reviews exclude declared authors, including fixes and mixed ba
   const { pinReviews } = await import('../omp/extensions/review-routing.ts');
   const policy = config;
   const astra = 'openai-codex/gpt-6.3-astra:high';
-  const opus = 'anthropic/claude-opus-5-5:high';
+  const opus = 'anthropic/claude-opus-5-6:high';
   const helium = 'antigravity-acp-provider/gemini-helium:xhigh';
   const route = (tasks, context = 'Check the patch', available = async () => true) =>
     pinReviews({ context, tasks }, policy, available);
@@ -170,8 +170,8 @@ test('independent reviews exclude declared authors, including fixes and mixed ba
   for (const marker of [
     '**Authors:**\nclaude', '- Authors:\n  - claude', 'Author:\ngemini', '`Authors:`\nclaude',
     '## Authors:\n- `gemini`', 'Authors:\n`claude`', 'Authors:\n1. `claude`', '- Authors:',
-    'Authors: Jane, claude', 'Authors: other-family, claude', 'Author: claude-opus-5-5',
-    'Authors: anthropic/claude-opus-5-5:high',
+    'Authors: Jane, claude', 'Authors: other-family, claude', 'Author: claude-opus-5-6',
+    'Authors: anthropic/claude-opus-5-6:high',
     'Authors: Claude Opus', 'Authors: Gemini Neon', 'Authors: GPT 6.3', "Authors: claude's fix",
     '**Authors:**\n1. `Claude Opus`', 'Authors: Jane, Claude Opus',
   ]) {
@@ -239,7 +239,7 @@ test('review failures are atomic, numbered, actionable and do not leak lookup ex
 test('a batch shares candidate health only after pin and author filtering and never across calls', async () => {
   const { pinReviews } = await import('../omp/extensions/review-routing.ts');
   const helium = 'antigravity-acp-provider/gemini-helium:xhigh';
-  const opus = 'anthropic/claude-opus-5-5:high';
+  const opus = 'anthropic/claude-opus-5-6:high';
   const policy = { modelRoles: { review_claude: `${opus}, ${helium}` } };
   const mixed = { agent: 'reviewer-claude', task: 'Authors: gpt,claude\nReview' };
   const pin = { ...mixed, task: 'Authors: gpt\nReview', model: helium };
@@ -258,7 +258,7 @@ test('native reviews pin the first eligible role candidate and enforce tool rest
   const { pinReviews, default: register } = await import('../omp/extensions/review-routing.ts');
   const policy = config;
   const astra = 'openai-codex/gpt-6.3-astra:high';
-  const opus = 'anthropic/claude-opus-5-5:high';
+  const opus = 'anthropic/claude-opus-5-6:high';
   const helium = 'antigravity-acp-provider/gemini-helium:xhigh';
   const scout = { agent: 'scout', task: 'Locate tests' };
   const items = { context: 'Review', tasks: [{ agent: 'reviewer' }, scout, { agent: 'reviewer-claude' }] };

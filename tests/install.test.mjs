@@ -29,7 +29,7 @@ const tool = async (name, body) => {
   await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`);
   await chmod(join(bin, name), 0o755);
 };
-await tool("omp", 'echo "omp/${FAKE_OMP_VERSION-19.8.6}"');
+await tool("omp", 'echo "omp/${FAKE_OMP_VERSION-19.8.8}"');
 await tool("paseo", [
   'if [ "$1" = --version ]; then echo "${FAKE_PASEO_VERSION-0.22.1}"; exit 0; fi',
   'if [ "$1 $2" = "provider ls" ] && [ -n "$FAKE_PASEO_PROVIDERS" ]; then echo "$FAKE_PASEO_PROVIDERS"; exit 0; fi',
@@ -185,14 +185,14 @@ test("an existing setup keeps everything the harness does not manage", async () 
   ]);
   // A profile with a managed id is replaced whole, so the old mode does not linger.
   expect(paseo.daemon.agentProfiles[0]).toMatchObject({
-    id: "plan", provider: "omp-lead", model: "anthropic/claude-opus-5-5", thinkingOptionId: "medium",
+    id: "plan", provider: "omp-lead", model: "anthropic/claude-opus-5-6", thinkingOptionId: "medium",
   });
   expect(paseo.daemon.agentProfiles[0]).not.toHaveProperty("modeId");
   expect(paseo.daemon.agentProfiles[1]).toEqual(localPaseo.daemon.agentProfiles[1]);
   expect(paseo.agents.providers.claude).toEqual({ enabled: true });
   expect(paseo.agents.providers.omp.enabled).toBe(true);
   expect(paseo.agents.providers.omp.additionalModels.filter(model => model.isDefault).map(model => model.id)).toEqual([
-    "anthropic/claude-opus-5-5",
+    "anthropic/claude-opus-5-6",
   ]);
   expect(paseo.agents.providers.omp.additionalModels[0]).toEqual({ id: "local/model", label: "Local" });
   // The user's skill selection is replaced by the four skills this setup uses.
@@ -340,10 +340,10 @@ test("the subscription switch updates both surfaces, stays off and never enables
     for (const provider of [ordinary, lead]) {
       expect(provider.paseoTools.disabledTools).toContain("custom_tool");
       expect(provider.additionalModels.some(m => m.id.startsWith("openai-codex/"))).toBe(!off);
-      expect(provider.additionalModels.filter(m => m.isDefault).map(m => m.id)).toEqual(["anthropic/claude-opus-5-5"]);
+      expect(provider.additionalModels.filter(m => m.isDefault).map(m => m.id)).toEqual(["anthropic/claude-opus-5-6"]);
     }
     const byId = Object.fromEntries(paseo.daemon.agentProfiles.map(item => [item.id, item]));
-    expect(byId.build.model).toBe(off ? "anthropic/claude-opus-5-5" : "openai-codex/gpt-6.3-astra");
+    expect(byId.build.model).toBe(off ? "anthropic/claude-opus-5-6" : "openai-codex/gpt-6.3-astra");
     expect(byId.quick.model).toBe(off ? "anthropic/claude-haiku-5-5" : "openai-codex/gpt-6.3-astra");
     expect(byId.review).toMatchObject({ model: "antigravity-acp-provider/gemini-helium", thinkingOptionId: "xhigh" });
     if (off) expect(JSON.stringify([omp.modelRoles, omp.retry, omp.task, omp.compaction, paseo])).not.toContain("openai-codex/");
@@ -395,7 +395,7 @@ test("a review cannot substitute another model, expand tools or trust a changed 
   homes.push(scratch);
   const bridge = await put(scratch, "paseo-integration.mjs", "export default function integration() {}\n", 0o600);
   const args = ["--mode", "rpc-ui", "--no-session", "--extension", bridge];
-  const opus = ["--model", "anthropic/claude-opus-5-5"];
+  const opus = ["--model", "anthropic/claude-opus-5-6"];
   const result = await reviewArgs([...args, ...opus], home);
   expect(result.slice(0, 5)).toEqual(["--mode", "rpc-ui", "--no-lsp", "--tools", "read,grep,glob"]);
   expect(result).not.toContain("--extension");
@@ -687,7 +687,7 @@ test("a remembered selection without Gemini persists, routes nothing to Gemini a
   const omp = await yaml(join(home, ".omp/agent/config.yml"));
   expect(JSON.stringify([omp.modelRoles, omp.retry, omp.task])).not.toContain("antigravity-acp-provider");
   expect(omp.modelRoles.review).toBe("openai-codex/gpt-6.3-astra:high");
-  expect(omp.modelRoles.review_claude).toBe("anthropic/claude-opus-5-5:high");
+  expect(omp.modelRoles.review_claude).toBe("anthropic/claude-opus-5-6:high");
   const profiles = (await json(paseo)).daemon.agentProfiles;
   expect(profiles.map(p => p.id)).not.toContain("review");
   expect(JSON.stringify(profiles)).not.toMatch(/gemini|antigravity|use review/);
@@ -749,12 +749,12 @@ test("the adapter registration keeps the user's plugins and refuses a patch the 
 });
 
 test("component versions are compared with the supported range before anything is written", async () => {
-  expect(versionStatus("omp", "omp/19.8.6\n").status).toBe("ok");
+  expect(versionStatus("omp", "omp/19.8.8\n").status).toBe("ok");
   expect(versionStatus("omp", "omp/19.4.8").status).toBe("below");
   expect(versionStatus("paseo", "0.23.0").status).toBe("above");
   expect(versionStatus("paseo", undefined).status).toBe("missing");
   expect(versionStatus("omp", "unknown build").status).toBe("unreadable");
-  expect(versionStatus("omp", "omp/19.4.8").message).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.6");
+  expect(versionStatus("omp", "omp/19.4.8").message).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.8");
 
   for (const [env, status] of [
     [{ FAKE_OMP_VERSION: "19.4.8" }, "outside"], [{ FAKE_OMP_VERSION: "20.0.0" }, "outside"],
@@ -767,7 +767,7 @@ test("component versions are compared with the supported range before anything i
     expect(preview.stdout).toContain(status);
     const refused = await installWith(env, home, "--apply");
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.6");
+    expect(refused.stderr).toContain("bun install -g @oh-my-pi/pi-coding-agent@19.8.8");
     expect(await readdir(home)).toEqual([]);
   }
 
@@ -778,7 +778,7 @@ test("component versions are compared with the supported range before anything i
   expect((await installWith({ FAKE_PASEO_VERSION: "0.20.1" }, home, "--only", "omp", "--apply")).code).toBe(0);
   const noPaseo = await newHome();
   const ompOnly = join(noPaseo, "bin");
-  await put(noPaseo, "bin/omp", '#!/bin/sh\necho "omp/19.8.6"\n', 0o755);
+  await put(noPaseo, "bin/omp", '#!/bin/sh\necho "omp/19.8.8"\n', 0o755);
   await put(noPaseo, ".paseo/config.json", {});
   const missing = await installWith({ PATH: ompOnly }, noPaseo, "--apply");
   expect(missing.code, missing.stderr).toBe(0);
@@ -824,10 +824,10 @@ test("an apply records a recovery manifest and warns about targets others can wr
 });
 
 // The last published harness. A shallow clone lacks it; CI fetches the full history.
-const published = "e719d54";
+const published = "bf9a553";
 const hasPublished = Bun.spawnSync(["git", "-C", repo, "cat-file", "-e", `${published}^{commit}`]).exitCode === 0;
 
-test.skipIf(!hasPublished)("an install from the e719d54 harness updates cleanly and keeps local settings", async () => {
+test.skipIf(!hasPublished)("an install from the bf9a553 harness updates cleanly and keeps local settings", async () => {
   const old = await newHome();
   const archive = Bun.spawnSync(["git", "-C", repo, "archive", published], { stdout: "pipe" });
   expect(archive.exitCode).toBe(0);
@@ -836,7 +836,9 @@ test.skipIf(!hasPublished)("an install from the e719d54 harness updates cleanly 
   const paseo = await put(home, ".paseo/config.json", { daemon: { auth: { password: "kept-hash" } } }, 0o600);
   const run = async (script, ...args) => {
     const child = Bun.spawn([process.execPath, join(script, "scripts/install.mjs"), "--home", home, ...args], {
-      stdout: "pipe", stderr: "pipe", env: { HOME: process.env.HOME, PATH: bin },
+      stdout: "pipe", stderr: "pipe",
+      // The published harness accepts only the OMP version it was pinned to.
+      env: { HOME: process.env.HOME, PATH: bin, ...(script === old && { FAKE_OMP_VERSION: "19.8.6" }) },
     });
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
     return { stdout, stderr, code };
@@ -867,6 +869,7 @@ test.skipIf(!hasPublished)("an install from the e719d54 harness updates cleanly 
   expect(after.modelRoles2).toBe("kept");
   expect(after.modelRoles.mine).toBe("local/model");
   expect(after.retry.fallbackChains["local/model"]).toEqual(["anthropic/claude-opus-5-5"]);
+  expect(after.modelRoles.default).toStartWith("anthropic/claude-opus-5-6:medium");
   expect(after.modelRoles.review).toStartWith("antigravity-acp-provider/gemini-helium:xhigh");
   const updated = await json(paseo);
   expect(updated.daemon.auth).toEqual({ password: "kept-hash" });
